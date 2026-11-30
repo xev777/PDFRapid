@@ -61,10 +61,10 @@ class TextMixin:
         self._close_inline()
 
     def _close_inline(self):
-        if self._inline:
-            try: self._inline.setParent(None); self._inline.deleteLater()
+        ed, self._inline = self._inline, None      # soltar antes: setParent quita el foco y reentra aquí por focusOut
+        if ed is not None:
+            try: ed.setParent(None); ed.deleteLater()
             except RuntimeError: pass  # widget ya destruido por Qt
-            self._inline = None
 
     def _text_dlg(self, pt, ea=None):
         dlg = TextDialog(self, ea.text if ea else "", ea.font_name if ea else self.p_fname,

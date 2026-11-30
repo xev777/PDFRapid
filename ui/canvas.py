@@ -277,7 +277,7 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
 
     def set_tool(self, t):
         self.tool = t
-        self._close_inline()
+        self._commit_inline()                     # guarda el texto en edición antes de cambiar de herramienta
         cur = {
             T_SELECT: Qt.CursorShape.ArrowCursor, T_LASSO: Qt.CursorShape.CrossCursor,
             T_TXTSEL: Qt.CursorShape.IBeamCursor, T_TEXT: Qt.CursorShape.IBeamCursor,

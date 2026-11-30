@@ -144,3 +144,16 @@ def test_quitar_resaltado(qapp, tmp_path):
     cv._remove_marks(marcas)
     assert len(cv.anns) == antes - len(marcas) and not cv._tsel_rects
     w._viewer.undo(); assert len(cv.anns) == antes              # se puede deshacer
+
+
+def test_cambiar_herramienta_con_texto_en_edicion(qapp, tmp_path):
+    """Cambiar de herramienta mientras se edita un texto en línea lo guarda y no falla
+    (antes: reentrada por focusOut → 'NoneType' object has no attribute 'deleteLater')."""
+    from models.annotation import Ann
+    w, cv = _win(qapp, tmp_path)
+    a = Ann("text", x1=100, y1=300, x2=250, y2=330, text="Hola", font_size=12)
+    cv.anns.append(a)
+    cv._open_inline(a); qapp.processEvents()
+    cv._inline.setPlainText("Texto editado")
+    w._tool_changed("select"); qapp.processEvents()
+    assert cv._inline is None and a.text == "Texto editado"
