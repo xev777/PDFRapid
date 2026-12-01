@@ -36,7 +36,7 @@ class TextMixin:
         ed.setPlainText(a.text)
         ed.setGeometry(int(r.x()-2), int(r.y()-2), max(int(r.width()+4), 200), max(int(r.height()+4), 50))
         ed.setFont(a.qfont())
-        ed.setStyleSheet("background:#ffffff;color:#111111;border:2px solid "+C['accent']+";border-radius:3px;padding:3px;")
+        ed.setStyleSheet("background:rgba(255,255,255,110);color:#111111;border:2px solid "+C['accent']+";border-radius:3px;padding:3px;")
         from ui import spell_ui; spell_ui.attach(ed)
         ed.show()
         ed.setFocus()
@@ -69,7 +69,7 @@ class TextMixin:
     def _text_dlg(self, pt, ea=None):
         dlg = TextDialog(self, ea.text if ea else "", ea.font_name if ea else self.p_fname,
                          ea.font_size if ea else self.p_fsize, ea.text_color if ea else self.p_fcolor.name(),
-                         ea.box_bg or "#ffffff" if ea else "#ffffff", ea.box_border if ea else "#000000",
+                         ea.box_bg if ea else None, ea.box_border if ea else "#000000",
                          ea.box_bw if ea else 0.0, box=bool(ea and ea.kind == "textbox"))
         if dlg.exec() != QDialog.DialogCode.Accepted: return
         if not dlg.result_text.strip(): return

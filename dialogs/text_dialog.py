@@ -21,7 +21,7 @@ def _swatch_row(label, btn):
 
 class TextDialog(QDialog):
     def __init__(self, parent=None, text="", font_name="Arial", font_size=12,
-                 color="#111111", box_bg="#ffffff", box_border="#000000", box_bw=0.0, box=False):
+                 color="#111111", box_bg=None, box_border="#000000", box_bw=0.0, box=False):
         super().__init__(parent)
         self.setWindowTitle(T("Editar texto") if text else T("Insertar texto"))
         self.setMinimumWidth(520)
@@ -50,7 +50,7 @@ class TextDialog(QDialog):
         lay.addLayout(bar)
 
         # caja (solo para «Caja de texto»)
-        self.cbg = CPBtn(QColor(box_bg) if box_bg else QColor(255, 255, 255), True, label="Fondo de la caja")
+        self.cbg = CPBtn(QColor(box_bg) if box_bg else QColor(255, 255, 255, 0), True, label="Fondo de la caja")   # sin fondo: transparente
         self.cbd = CPBtn(QColor(box_border), label="Borde de la caja")
         self.sbw = QDoubleSpinBox(); self.sbw.setRange(0, 10); self.sbw.setValue(box_bw); self.sbw.setSuffix(" pt")
         self.sbw.setSingleStep(0.5); self.sbw.setFixedWidth(100)
@@ -118,7 +118,7 @@ class TextDialog(QDialog):
     @property
     def result_under(self): return self.fu.isChecked()
     @property
-    def result_bg(self): return self.cbg.color.name()
+    def result_bg(self): return self.cbg.color.name() if self.cbg.color.alpha() > 0 else None   # None = transparente
     @property
     def result_bd(self): return self.cbd.color.name()
     @property

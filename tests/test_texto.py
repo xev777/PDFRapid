@@ -157,3 +157,15 @@ def test_cambiar_herramienta_con_texto_en_edicion(qapp, tmp_path):
     cv._inline.setPlainText("Texto editado")
     w._tool_changed("select"); qapp.processEvents()
     assert cv._inline is None and a.text == "Texto editado"
+
+
+def test_caja_de_texto_fondo_transparente_por_omision(qapp):
+    """La caja de texto nueva no tapa lo que hay debajo: sin fondo salvo que se elija uno."""
+    from PyQt6.QtGui import QColor
+    from dialogs.text_dialog import TextDialog
+    dlg = TextDialog(None, box=True)
+    try:
+        assert dlg.result_bg is None
+        dlg.cbg.set(QColor("#ffee00")); assert dlg.result_bg == "#ffee00"
+    finally:
+        dlg.deleteLater()

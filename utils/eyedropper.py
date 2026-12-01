@@ -124,6 +124,12 @@ class CPBtn(QPushButton):
         # muestra de color (sin texto): el código va en la ayuda emergente
         self.setStyleSheet(f"QPushButton{{background:{bg};border:1px solid rgba(0,0,0,60);border-radius:6px;min-width:0;padding:0;}}"
                            f"QPushButton:hover{{border:2px solid {tc};}}")
+        if self._alpha and a == 0:                  # sin color: se ve el fondo; lo decimos con texto
+            from core.i18n import T
+            self.setStyleSheet(self.styleSheet() + "QPushButton{color:#888;font-size:9px;}")
+            self.setText(T("Ninguno"))
+            self.setToolTip(f"{self._lbl}: {T('transparente')}".lstrip(": "))
+            return
         self.setText("")
         self.setToolTip(f"{self._lbl}  #{r:02X}{g:02X}{b:02X}".strip())
 

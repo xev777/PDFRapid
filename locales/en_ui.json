@@ -1179,5 +1179,7 @@
  "Automática": "Automatic",
  "Vertical": "Portrait",
  "Horizontal": "Landscape",
- "Preferencias de impresión del controlador (calidad, tipo de papel, bandeja). Windows las guarda en la impresora, así que también valen para otros programas. Copias, doble cara, grises y orientación de esta ventana mandan en cada impresión.": "The printer driver's printing preferences (quality, paper type, tray). Windows saves them in the printer, so they also apply to other programs. Copies, double-sided, grayscale and orientation in this window take precedence for each print job."
+ "Preferencias de impresión del controlador (calidad, tipo de papel, bandeja). Windows las guarda en la impresora, así que también valen para otros programas. Copias, doble cara, grises y orientación de esta ventana mandan en cada impresión.": "The printer driver's printing preferences (quality, paper type, tray). Windows saves them in the printer, so they also apply to other programs. Copies, double-sided, grayscale and orientation in this window take precedence for each print job.",
+ "Ninguno": "None",
+ "transparente": "transparent"
 }
