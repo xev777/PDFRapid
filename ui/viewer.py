@@ -596,6 +596,21 @@ class Viewer(QWidget):
         self._doc_rev = self._saved_rev = 0
         recovery.remove(self.uid)
 
+    def extract_to(self, indices, path):
+        """Guarda solo las páginas `indices` (en orden), con los objetos de PDFRapid, en `path`."""
+        from core.pages import extract
+        if not self.doc or not indices: return
+        pages = {i: cv.anns_to_page() for i, cv in enumerate(self.canvases) if cv.anns}
+        full = ann_store.export(self.doc, pages, self.guides)
+        try:
+            part = extract(full, sorted(set(indices)))
+            try:
+                save_pdf(part, path)
+            finally:
+                part.close()
+        finally:
+            full.close()
+
     def autosave(self):
         """Copia de seguridad de los cambios sin guardar (ver core.recovery)."""
         if not (self.doc and self.dirty): return

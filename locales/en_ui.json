@@ -1189,5 +1189,12 @@
  "Usar este estilo para lo nuevo": "Use this style for new objects",
  "Restablecer el estilo de lo nuevo": "Reset the style for new objects",
  "Las figuras nuevas vuelven al estilo de fábrica.": "New shapes go back to the factory style.",
- "Las figuras nuevas usarán este estilo (también al volver a abrir el programa).": "New shapes will use this style (also after reopening the program)."
+ "Las figuras nuevas usarán este estilo (también al volver a abrir el programa).": "New shapes will use this style (also after reopening the program).",
+ "Extraer a un PDF nuevo…": "Extract to a new PDF…",
+ "Guarda solo las páginas seleccionadas (Ctrl+clic: sueltas; Shift+clic: seguidas) en otro archivo.": "Saves only the selected pages (Ctrl+click: separate; Shift+click: a run) to another file.",
+ "Extraer páginas": "Extract pages",
+ "El autor de este documento no permite modificarlo, así que no se pueden extraer páginas.": "The author of this document does not allow changes, so pages cannot be extracted.",
+ "Elige otro nombre: no se puede reemplazar el documento abierto.": "Choose another name: the open document cannot be replaced.",
+ "Extraídas {0} página(s) a {1}": "Extracted {0} page(s) to {1}",
+ "Se guardaron {0} página(s) en:\n{1}\n\n¿Abrir el nuevo PDF en otra pestaña?": "{0} page(s) saved to:\n{1}\n\nOpen the new PDF in another tab?"
 }

@@ -60,6 +60,7 @@ class MainWindow(QMainWindow):
         self._autosave_timer.timeout.connect(self.autosave_all); self._autosave_timer.start()
         QTimer.singleShot(700, self._offer_recovery)
         self.thumbs.rotate_pages.connect(self._rotate_pages_sig)
+        self.thumbs.extract_pages.connect(self._extract_pages)
         mh.addWidget(self.thumbs)
         col = QWidget()
         col_lay = QVBoxLayout(col)
@@ -789,6 +790,38 @@ class MainWindow(QMainWindow):
             self._zoom_changed()
 
     def _status(self, msg): self.statusBar().showMessage(f"  {msg}")
+
+    def _extract_pages(self, indices, path=None, ask_open=True):
+        """Clic derecho en miniaturas → «Extraer a un PDF nuevo…»."""
+        v = self._viewer
+        if not (v and v.doc and indices): return
+        if v.readonly:
+            QMessageBox.information(self, T("Documento protegido"),
+                                    T("El autor de este documento no permite modificarlo, así que no se pueden extraer páginas."))
+            return
+        if path is None:
+            from core.pages import safe_filename
+            base = os.path.splitext(os.path.basename(self._path or "documento.pdf"))[0]
+            nums = [i + 1 for i in indices]
+            tag = f"{nums[0]}-{nums[-1]}" if nums == list(range(nums[0], nums[-1] + 1)) else "_".join(map(str, nums[:8]))
+            folder = os.path.dirname(self._path) if self._path else self._settings.get_last_dir()
+            default = os.path.join(folder, safe_filename(f"{base} (p{tag})", 120) + ".pdf")
+            path, _ = QFileDialog.getSaveFileName(self, T("Extraer páginas"), default, T("PDF Files (*.pdf)"))
+            if not path: return
+        if self._path and os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(self._path)):
+            QMessageBox.warning(self, T("Extraer páginas"), T("Elige otro nombre: no se puede reemplazar el documento abierto."))
+            return
+        try:
+            v.extract_to(indices, path)
+        except Exception as e:
+            log.exception("extraer páginas")
+            QMessageBox.warning(self, T("Extraer páginas"), Tf("No se pudo guardar:\n{0}", e))
+            return
+        self._status(Tf("Extraídas {0} página(s) a {1}", len(indices), os.path.basename(path)))
+        if ask_open and QMessageBox.question(self, T("Extraer páginas"),
+                Tf("Se guardaron {0} página(s) en:\n{1}\n\n¿Abrir el nuevo PDF en otra pestaña?", len(indices), path)) \
+                == QMessageBox.StandardButton.Yes:
+            self._open_path(path)
 
     def _rotate_pages_sig(self, indices, degrees):
         if not (self._viewer and self._viewer.doc): return

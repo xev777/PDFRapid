@@ -16,6 +16,7 @@ from core.logger import log
 class Thumbs(QWidget):
     clicked = pyqtSignal(int)
     rotate_pages = pyqtSignal(list, int)
+    extract_pages = pyqtSignal(list)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -114,6 +115,8 @@ class Thumbs(QWidget):
         a90 = rm.addAction(get_icon("rotate_cw"), T("90° derecha"))
         a180 = rm.addAction(get_icon("rotate_cw"), "180°")
         a270 = rm.addAction(get_icon("rotate_ccw"), T("90° izquierda"))
+        aext = menu.addAction(get_icon("save"), T("Extraer a un PDF nuevo…"))
+        aext.setToolTip(T("Guarda solo las páginas seleccionadas (Ctrl+clic: sueltas; Shift+clic: seguidas) en otro archivo."))
         menu.addSeparator()
         arng = menu.addAction(get_icon("range_select"), T("Seleccionar rango…"))
         aall = menu.addAction(get_icon("select_all"), T("Seleccionar todas"))
@@ -121,6 +124,7 @@ class Thumbs(QWidget):
         if ch == a90: self.rotate_pages.emit(sel, 90)
         elif ch == a180: self.rotate_pages.emit(sel, 180)
         elif ch == a270: self.rotate_pages.emit(sel, 270)
+        elif ch == aext: self.extract_pages.emit(sorted(sel))
         elif ch == arng: self._range_dlg()
         elif ch == aall: self.lst.selectAll()
 
