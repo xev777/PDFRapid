@@ -24,6 +24,7 @@ _SVG_PATHS = {
     "rrect":       '<rect x="4" y="6" width="16" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>',
     "circle":      '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/>',
     "triangle":    '<path d="M12 5l8 14H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+    "cloud":       '<path d="M6 7a2.2 2.2 0 014 0 2.2 2.2 0 014 0 2.2 2.2 0 014 0 2.2 2.2 0 010 4 2.2 2.2 0 010 4 2.2 2.2 0 01-4 0 2.2 2.2 0 01-4 0 2.2 2.2 0 01-4 0 2.2 2.2 0 010-4 2.2 2.2 0 010-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
     "arrow_shape": '<path d="M4 10h8V6l8 6-8 6v-4H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
     "image":       '<rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8.5" cy="9.5" r="1.6" fill="currentColor"/><path d="M4 17l5-5 3 3 4-5 5 6" fill="none" stroke="currentColor" stroke-width="1.6"/>',
     "crop":        '<path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',

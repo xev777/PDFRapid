@@ -55,7 +55,7 @@ class EditMixin:
             KIND_NAMES = {"line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado",
                           "circle": "Círculo", "triangle": "Triángulo", "text": "Texto",
                           "textbox": "Caja de texto", "highlight": "Resaltado", "comment": "Comentario",
-                          "arrow": "Flecha →", "darrow": "Flecha ↔", "arrow_shape": "Figura flecha", "image": "Imagen",
+                          "arrow": "Flecha →", "darrow": "Flecha ↔", "arrow_shape": "Figura flecha", "cloud": "Nube de revisión", "image": "Imagen",
                           "ink": "Dibujo a mano", "underline": "Subrayado", "strikeout": "Tachado"}
             hdr = menu.addAction(f"  {T(KIND_NAMES.get(hit.kind, hit.kind))}")
             hdr_f = hdr.font()

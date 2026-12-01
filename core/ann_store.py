@@ -217,6 +217,7 @@ def _add_native(page, a):
         width = 0 if k in CLOSED_SHAPES else 0.5
     dashes = _DASHES.get(a.get("stroke_style"))
     style = True   # aplicar colores/borde genéricos
+    clouds = 0
 
     if k == "highlight":
         annot = page.add_highlight_annot(r)
@@ -242,6 +243,10 @@ def _add_native(page, a):
             fill = stroke
     elif k == "rect" and not rot:
         annot = page.add_rect_annot(r)
+    elif k == "cloud":
+        annot = page.add_rect_annot(r) if not rot else page.add_polygon_annot(_rotated(
+            [pymupdf.Point(cx, r.y0), r.tr, r.br, r.bl, r.tl], rot, cx, cy))   # empezar a mitad de lado: MuPDF deja un rizo en el vértice inicial
+        clouds = 2
     elif k == "circle" and not rot:
         annot = page.add_circle_annot(r)
     elif k in ("rect", "rrect", "circle", "triangle", "arrow_shape"):
@@ -309,7 +314,10 @@ def _add_native(page, a):
             annot.set_colors(stroke=stroke)
         else:
             annot.set_colors(stroke=stroke if width > 0 else [], fill=fill)
-            annot.set_border(width=width, dashes=dashes if width > 0 else None)
+            if clouds and width > 0:
+                annot.set_border(width=width, clouds=clouds)
+            else:
+                annot.set_border(width=width, dashes=dashes if width > 0 else None)
         annot.set_opacity(op)
     annot.update()
     return annot

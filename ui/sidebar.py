@@ -9,7 +9,7 @@ from PyQt6.QtGui import QShortcut, QKeySequence
 from PyQt6.QtCore import pyqtSignal, QSize
 from ui.styles import C, MENU_SS
 from ui.icons import get_icon, get_toggle_icon
-from core.constants import (T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_COMMENT, T_DARROW, T_HAND, T_HL, T_IMAGE, T_INK, T_LASSO, T_LINE, T_MEASURE, T_OCR_REGION, T_QRLENS, T_RECT, T_REDACT, T_RRECT, T_SELECT, T_SIGN, T_STAMP, T_TEXT, T_TEXTBOX, T_TRI, T_TXTSEL, T_FILL)
+from core.constants import (T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_COMMENT, T_DARROW, T_HAND, T_HL, T_IMAGE, T_INK, T_LASSO, T_LINE, T_MEASURE, T_OCR_REGION, T_QRLENS, T_RECT, T_REDACT, T_RRECT, T_SELECT, T_SIGN, T_STAMP, T_TEXT, T_TEXTBOX, T_TRI, T_TXTSEL, T_FILL, T_CLOUD)
 
 
 class ToolsBar(QToolBar):
@@ -45,10 +45,11 @@ class ToolsBar(QToolBar):
               (T_RRECT, "rrect", "Rectángulo redondeado", "U"),
               (T_CIRCLE, "circle", "Círculo", "C"),
               (T_TRI, "triangle", "Triángulo", "G"),
-              (T_ARROW_SHAPE, "arrow_shape", "Figura flecha", "F")]
+              (T_ARROW_SHAPE, "arrow_shape", "Figura flecha", "F"),
+              (T_CLOUD, "cloud", "Nube de revisión", "Y")]
     KEYS = {"v": T_SELECT, "l": T_LASSO, "t": T_TEXT, "x": T_TEXTBOX, "s": T_TXTSEL,
             "m": T_COMMENT, "h": T_HL, "i": T_LINE, "a": T_ARROW, "d": T_DARROW,
-            "r": T_RECT, "u": T_RRECT, "c": T_CIRCLE, "g": T_TRI, "f": T_ARROW_SHAPE,
+            "r": T_RECT, "u": T_RRECT, "c": T_CIRCLE, "g": T_TRI, "f": T_ARROW_SHAPE, "y": T_CLOUD,
             "p": T_IMAGE, "o": T_OCR_REGION, "b": T_INK, "k": T_SIGN, "n": T_HAND, "e": T_REDACT, "q": T_MEASURE, "w": T_QRLENS, "j": T_FILL}   # la Lupa QR tiene su botón en la barra superior
 
     # Estilo por widget: en PyQt6/Fusion/Windows, QToolButton:checked en QSS a veces no

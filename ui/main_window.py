@@ -89,6 +89,7 @@ class MainWindow(QMainWindow):
         self.doc_tabs.tabCloseRequested.connect(self._close_tab)
         self.doc_tabs.currentChanged.connect(self._on_doc_tab)
         self._props = DrawDefaults()
+        self._props.restore()                     # estilo de lo nuevo guardado en una sesión anterior
         self._props.on_select = lambda a: hasattr(self, "toolbox") and self.toolbox.show_format(a)
         self._new_viewer()
         self.tabs.addTab(self.doc_tabs, get_icon("pdf_doc"), T("Visor / Editor PDF"))
@@ -554,6 +555,22 @@ class MainWindow(QMainWindow):
                 a.stroke = f["stroke"].name(); a.fill = f["fill"].name() if f["fill"] else None
                 a.stroke_width = f["width"]; a.opacity = f["opacity"]
             cv._redraw(); cv._commit()
+
+    def _style_default(self, a):
+        """Clic derecho → «Usar este estilo para lo nuevo» (a = objeto) o «Restablecer…» (a = None)."""
+        pr = self._props
+        if a is None:
+            pr.reset(); msg = T("Las figuras nuevas vuelven al estilo de fábrica.")
+        else:
+            pr.from_ann(a); msg = T("Las figuras nuevas usarán este estilo (también al volver a abrir el programa).")
+        v = self._viewer
+        if v:
+            for cv in v.canvases: v._sync(cv)
+        if hasattr(self, "toolbox"):
+            from models.annotation import Ann
+            self.toolbox.show_format(a or Ann("rect", stroke=pr.stroke_color.name(), fill=pr.fill_color.name() if pr.fill_color else None,
+                                                   stroke_width=pr.line_width, opacity=pr.opacity))
+        self._status(msg)
 
     def _thumb_overlay(self, i, p, scale):
         """Dibuja en la miniatura los objetos de la página (están en píxeles del zoom del visor)."""

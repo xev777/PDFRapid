@@ -149,6 +149,7 @@ class ArrangeMixin:
         menu.addSeparator()
         if n == 1:
             acts[menu.addAction(get_icon("brush"), T("Copiar formato"))] = lambda: self._copy_fmt(targets[0])
+            acts[menu.addAction(get_icon("format"), T("Usar este estilo para lo nuevo"))] = lambda: self._style_default(targets[0])
         ap = menu.addAction(get_icon("brush"), T("Pegar formato"))
         ap.setEnabled(bool(type(self).fmt_clip))
         acts[ap] = self._paste_fmt
@@ -161,6 +162,8 @@ class ArrangeMixin:
             acts[menu.addAction(get_icon("unlock"), T("Desbloquear todo"))] = lambda: self._clear_flag("locked")
         if any(a.hidden for a in self.anns):
             acts[menu.addAction(get_icon("show"), T("Mostrar objetos ocultos"))] = lambda: self._clear_flag("hidden")
+        if hasattr(self.window(), "_style_default"):
+            acts[menu.addAction(get_icon("format"), T("Restablecer el estilo de lo nuevo"))] = lambda: self.window()._style_default(None)
         return acts
 
     # ── acciones ──
@@ -267,6 +270,10 @@ class ArrangeMixin:
             for a in t:
                 for k, v in fmt.items(): setattr(a, k, v)
         self._change(fn)
+
+    def _style_default(self, a):
+        w = self.window()
+        if hasattr(w, "_style_default"): w._style_default(a)
 
     def _status(self, msg):
         w = self.window()

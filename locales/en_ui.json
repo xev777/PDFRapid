@@ -1184,5 +1184,10 @@
  "transparente": "transparent",
  "Sin borde": "No border",
  "Sin borde (solo figuras: rectángulo, elipse, triángulo…)": "No border (shapes only: rectangle, ellipse, triangle…)",
- "Grosor del trazo (0 = sin borde en figuras)": "Stroke width (0 = no border on shapes)"
+ "Grosor del trazo (0 = sin borde en figuras)": "Stroke width (0 = no border on shapes)",
+ "Nube de revisión": "Revision cloud",
+ "Usar este estilo para lo nuevo": "Use this style for new objects",
+ "Restablecer el estilo de lo nuevo": "Reset the style for new objects",
+ "Las figuras nuevas vuelven al estilo de fábrica.": "New shapes go back to the factory style.",
+ "Las figuras nuevas usarán este estilo (también al volver a abrir el programa).": "New shapes will use this style (also after reopening the program)."
 }

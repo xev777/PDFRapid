@@ -8,9 +8,30 @@ from PyQt6.QtGui import (QPixmap, QPainter, QPen, QBrush, QColor, QFont,
                          QFontMetrics, QPolygonF, QPainterPath)
 from models.annotation import Ann, REVIEW_STATES
 from core.i18n import T
-from core.constants import (CLOSED_SHAPES, HS, T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_DARROW, T_HL, T_LINE, T_RECT, T_RRECT, T_TEXTBOX, T_TRI)
+from core.constants import (CLOSED_SHAPES, HS, T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_DARROW, T_HL, T_LINE, T_RECT, T_RRECT, T_TEXTBOX, T_TRI, T_CLOUD)
 from core.logger import log
 from ui.styles import C
+
+
+def cloud_path(r: QRectF, step=None) -> QPainterPath:
+    """Contorno de nube de revisión: festones (arcos hacia fuera) a lo largo del rectángulo."""
+    step = step or max(6.0, min(18.0, min(r.width(), r.height()) / 3))
+    corners = [r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft()]
+    path = QPainterPath(corners[0])
+    for i in range(4):
+        a, b = corners[i], corners[(i + 1) % 4]
+        dx, dy = b.x() - a.x(), b.y() - a.y()
+        length = math.hypot(dx, dy)
+        if length < 1e-6: continue
+        n = max(1, round(length / step))
+        nx, ny = dy / length, -dx / length               # normal hacia fuera (recorrido horario)
+        h = length / n * 0.55
+        for k in range(n):
+            p0 = QPointF(a.x() + dx * k / n, a.y() + dy * k / n)
+            p1 = QPointF(a.x() + dx * (k + 1) / n, a.y() + dy * (k + 1) / n)
+            path.cubicTo(QPointF(p0.x() + nx * h, p0.y() + ny * h), QPointF(p1.x() + nx * h, p1.y() + ny * h), p1)
+    path.closeSubpath()
+    return path
 
 
 class DrawMixin:
@@ -127,6 +148,8 @@ class DrawMixin:
             elif a.kind == "rrect":
                 r2 = a.corner_r or 10
                 p.drawRoundedRect(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)), r2, r2)
+            elif a.kind == "cloud":
+                p.drawPath(cloud_path(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1))))
             elif a.kind == "circle":
                 p.drawEllipse(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)))
             elif a.kind == "triangle":
@@ -233,6 +256,8 @@ class DrawMixin:
             p.drawLine(QPointF(x1,y1), QPointF(x2,y2))
         elif self.tool in (T_ARROW, T_DARROW):
             p.drawLine(QPointF(x1,y1), QPointF(x2,y2))
+        elif self.tool == T_CLOUD:
+            p.drawPath(cloud_path(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1))))
         elif self.tool == T_CIRCLE:
             p.drawEllipse(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)))
         elif self.tool == T_TRI:
