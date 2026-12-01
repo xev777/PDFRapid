@@ -29,6 +29,7 @@ T_RRECT = "rrect"
 T_CIRCLE = "circle"
 T_TRI = "triangle"
 T_ARROW_SHAPE = "arrow_shape"
+CLOSED_SHAPES = ("rect", "rrect", "circle", "triangle", "arrow_shape")   # admiten «sin borde» (grosor 0)
 T_OCR_REGION = "ocr_region"
 T_IMAGE = "image"
 T_INK = "ink"

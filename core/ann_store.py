@@ -19,6 +19,8 @@ import json
 import math
 import pymupdf
 
+from core.constants import CLOSED_SHAPES
+
 KEY = "PdfgmData"
 KEY_GUIDES = "PdfgmGuides"  # en cada página: guías de la regla {"v": [x], "h": [y]} en puntos visibles
 KEY_PART = "PdfgmPart"     # anotación auxiliar de un objeto (p. ej. el borde de una caja de texto)
@@ -211,6 +213,8 @@ def _add_native(page, a):
     stroke, fill = _rgb(a.get("stroke")), _rgb(a.get("fill"))
     op = a.get("opacity", 1.0)
     width = a.get("stroke_width", 1.5)
+    if width <= 0:                                    # sin borde: solo figuras cerradas; líneas, el mínimo
+        width = 0 if k in CLOSED_SHAPES else 0.5
     dashes = _DASHES.get(a.get("stroke_style"))
     style = True   # aplicar colores/borde genéricos
 
@@ -304,8 +308,8 @@ def _add_native(page, a):
         if k in ("highlight", "underline", "strikeout"):
             annot.set_colors(stroke=stroke)
         else:
-            annot.set_colors(stroke=stroke, fill=fill)
-            annot.set_border(width=width, dashes=dashes)
+            annot.set_colors(stroke=stroke if width > 0 else [], fill=fill)
+            annot.set_border(width=width, dashes=dashes if width > 0 else None)
         annot.set_opacity(op)
     annot.update()
     return annot

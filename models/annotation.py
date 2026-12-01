@@ -5,7 +5,7 @@ import copy
 import math
 from PyQt6.QtCore import QRectF, QPointF
 from PyQt6.QtGui import QFont, QFontMetrics
-from core.constants import HS
+from core.constants import CLOSED_SHAPES, HS
 
 KIND_NAMES = {"line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado", "circle": "Círculo",
               "triangle": "Triángulo", "text": "Texto", "textbox": "Caja de texto", "highlight": "Resaltado",
@@ -38,7 +38,7 @@ class Ann:
         self.rotation = float(kw.get("rotation", 0))
         self.stroke = kw.get("stroke", "#0078d4")
         self.stroke_style = kw.get("stroke_style", "solid")
-        self.stroke_width = max(0.5, float(kw.get("stroke_width", 1.5)))
+        self.stroke_width = max(0.0 if kind in CLOSED_SHAPES else 0.5, float(kw.get("stroke_width", 1.5)))   # 0 = figura sin borde
         self.fill = kw.get("fill", None)
         self.opacity = max(0.1, min(1.0, float(kw.get("opacity", 1.0))))
         self.text = kw.get("text", "")

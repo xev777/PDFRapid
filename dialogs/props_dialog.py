@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Fernando Erazo
 """Diálogo de propiedades de objetos"""
 from core.i18n import T, Tf
+from core.constants import CLOSED_SHAPES
 from PyQt6.QtWidgets import (QDialog, QWidget, QVBoxLayout, QTabWidget, QGroupBox, QGridLayout,
                              QLabel, QDoubleSpinBox, QComboBox, QSpinBox, QCheckBox,
                              QHBoxLayout, QFontComboBox, QPushButton, QDialogButtonBox)
@@ -64,7 +65,7 @@ class PropsDialog(QDialog):
         
         g2 = QGroupBox(T("BORDE Y VISIBILIDAD")); gl2 = QGridLayout(g2); gl2.setSpacing(8)
         gl2.addWidget(QLabel(T("Grosor:")), 0, 0)
-        self.s_w = QDoubleSpinBox(); self.s_w.setRange(0.5, 20); self.s_w.setValue(ann.stroke_width); self.s_w.setSuffix(" pt"); gl2.addWidget(self.s_w, 0, 1)
+        self.s_w = QDoubleSpinBox(); self.s_w.setRange(0 if ann.kind in CLOSED_SHAPES else 0.5, 20); self.s_w.setSpecialValueText(T("Sin borde")); self.s_w.setValue(ann.stroke_width); self.s_w.setSuffix(" pt"); gl2.addWidget(self.s_w, 0, 1)
         gl2.addWidget(QLabel(T("Estilo borde:")), 1, 0)
         self.s_style = QComboBox(); self.s_style.addItems([T("Sólido"), T("Discontinuo"), T("Punteado")])
         style_map = {"solid":0, "dashed":1, "dotted":2}
@@ -108,7 +109,7 @@ class PropsDialog(QDialog):
         self.b_bd = CPBtn(QColor(ann.box_border), label="Borde caja")
         gb.addWidget(self.b_bd, 1, 1); gb.addWidget(_eye(self.b_bd.eyedrop), 1, 2)
         gb.addWidget(QLabel(T("Grosor:")), 2, 0)
-        self.b_bw = QDoubleSpinBox(); self.b_bw.setRange(0, 10); self.b_bw.setValue(ann.box_bw); self.b_bw.setSuffix(" pt"); gb.addWidget(self.b_bw, 2, 1)
+        self.b_bw = QDoubleSpinBox(); self.b_bw.setRange(0, 10); self.b_bw.setSpecialValueText(T("Sin borde")); self.b_bw.setValue(ann.box_bw); self.b_bw.setSuffix(" pt"); gb.addWidget(self.b_bw, 2, 1)
         lay.addWidget(g); lay.addStretch()
         self.tabs.addTab(w, get_icon("textbox"), T("Caja"))
 

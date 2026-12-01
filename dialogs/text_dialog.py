@@ -52,7 +52,7 @@ class TextDialog(QDialog):
         # caja (solo para «Caja de texto»)
         self.cbg = CPBtn(QColor(box_bg) if box_bg else QColor(255, 255, 255, 0), True, label="Fondo de la caja")   # sin fondo: transparente
         self.cbd = CPBtn(QColor(box_border), label="Borde de la caja")
-        self.sbw = QDoubleSpinBox(); self.sbw.setRange(0, 10); self.sbw.setValue(box_bw); self.sbw.setSuffix(" pt")
+        self.sbw = QDoubleSpinBox(); self.sbw.setRange(0, 10); self.sbw.setSpecialValueText(T("Sin borde")); self.sbw.setValue(box_bw); self.sbw.setSuffix(" pt")
         self.sbw.setSingleStep(0.5); self.sbw.setFixedWidth(100)
         if box:
             g = QGroupBox(T("CAJA")); gl = QHBoxLayout(g); gl.setSpacing(14)

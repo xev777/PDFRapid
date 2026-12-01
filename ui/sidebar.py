@@ -97,11 +97,14 @@ class ToolsBar(QToolBar):
         self.c_fill = CPBtn(QColor(255, 255, 255, 0), True, label="Relleno (transparente = sin relleno)"); self.c_fill.setFixedSize(30, 24)
         b_nofill = QToolButton(); b_nofill.setText("∅"); b_nofill.setToolTip(T("Sin relleno")); b_nofill.setStyleSheet(self._OFF)
         b_nofill.clicked.connect(lambda: self.c_fill.set(QColor(255, 255, 255, 0)))
-        self.sp_width = QDoubleSpinBox(); self.sp_width.setRange(0.5, 20); self.sp_width.setSingleStep(0.5)
-        self.sp_width.setValue(1.5); self.sp_width.setSuffix(" pt"); self.sp_width.setToolTip(T("Grosor del trazo")); self.sp_width.setFixedWidth(96)
+        self.sp_width = QDoubleSpinBox(); self.sp_width.setRange(0, 20); self.sp_width.setSingleStep(0.5)
+        self.sp_width.setSpecialValueText(T("Sin borde"))           # 0 = figuras sin contorno
+        b_noline = QToolButton(); b_noline.setText("⊘"); b_noline.setToolTip(T("Sin borde (solo figuras: rectángulo, elipse, triángulo…)")); b_noline.setStyleSheet(self._OFF)
+        b_noline.clicked.connect(lambda: self.sp_width.setValue(0))
+        self.sp_width.setValue(1.5); self.sp_width.setSuffix(" pt"); self.sp_width.setToolTip(T("Grosor del trazo (0 = sin borde en figuras)")); self.sp_width.setFixedWidth(96)
         self.sp_op = QSpinBox(); self.sp_op.setRange(5, 100); self.sp_op.setValue(100); self.sp_op.setSuffix(" %")
         self.sp_op.setToolTip(T("Opacidad")); self.sp_op.setFixedWidth(84)
-        for w in (self.c_stroke, self.c_fill, b_nofill, self.sp_width, self.sp_op): self.addWidget(w)
+        for w in (self.c_stroke, self.c_fill, b_nofill, self.sp_width, b_noline, self.sp_op): self.addWidget(w)
         self._loading = False
         for sig in (self.c_stroke.changed, self.c_fill.changed, self.sp_width.valueChanged, self.sp_op.valueChanged):
             sig.connect(self._emit_format)

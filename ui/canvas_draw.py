@@ -8,17 +8,19 @@ from PyQt6.QtGui import (QPixmap, QPainter, QPen, QBrush, QColor, QFont,
                          QFontMetrics, QPolygonF, QPainterPath)
 from models.annotation import Ann, REVIEW_STATES
 from core.i18n import T
-from core.constants import (HS, T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_DARROW, T_HL, T_LINE, T_RECT, T_RRECT, T_TEXTBOX, T_TRI)
+from core.constants import (CLOSED_SHAPES, HS, T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_DARROW, T_HL, T_LINE, T_RECT, T_RRECT, T_TEXTBOX, T_TRI)
 from core.logger import log
 from ui.styles import C
 
 
 class DrawMixin:
     def _pen(self, ann, op):
+        if ann.stroke_width <= 0:                       # grosor 0: sin borde (figuras); en líneas, el mínimo
+            if ann.kind in CLOSED_SHAPES: return QPen(Qt.PenStyle.NoPen)
         c = QColor(ann.stroke)
         c.setAlpha(int(255 * op))
         styles = {"solid": Qt.PenStyle.SolidLine, "dashed": Qt.PenStyle.DashLine, "dotted": Qt.PenStyle.DotLine}
-        pen = QPen(c, ann.stroke_width, styles.get(ann.stroke_style, Qt.PenStyle.SolidLine))
+        pen = QPen(c, max(ann.stroke_width, 0.5) if ann.kind not in CLOSED_SHAPES else ann.stroke_width, styles.get(ann.stroke_style, Qt.PenStyle.SolidLine))
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         return pen
@@ -149,7 +151,7 @@ class DrawMixin:
                 scc = QColor(a.stroke)
                 scc.setAlpha(int(255 * op))
                 p.setBrush(QBrush(fcc))
-                p.setPen(QPen(scc, a.stroke_width))
+                p.setPen(QPen(scc, a.stroke_width) if a.stroke_width > 0 else QPen(Qt.PenStyle.NoPen))
                 p.drawPolygon(QPolygonF(pts))
                 p.restore()
             elif a.kind == "comment":
