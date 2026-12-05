@@ -1207,5 +1207,9 @@
  "Color del texto": "Text colour",
  "Fondo de la caja": "Box background",
  "Borde de la caja": "Box border",
- "Color del trazo": "Stroke colour"
+ "Color del trazo": "Stroke colour",
+ "Objeto invisible (sin relleno ni borde): se muestra con un contorno punteado que no se imprime.": "Invisible object (no fill or border): shown with a dashed outline that is not printed.",
+ "Objeto invisible (sin relleno ni borde)": "Invisible object (no fill or border)",
+ "Mostrar contorno de objetos invisibles": "Show outline of invisible objects",
+ "Color del trazo (transparente = sin borde)": "Stroke colour (transparent = no border)"
 }

@@ -9,7 +9,7 @@ from PyQt6.QtGui import QShortcut, QKeySequence
 from PyQt6.QtCore import pyqtSignal, QSize
 from ui.styles import C, MENU_SS
 from ui.icons import get_icon, get_toggle_icon
-from core.constants import (T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_COMMENT, T_DARROW, T_HAND, T_HL, T_IMAGE, T_INK, T_LASSO, T_LINE, T_MEASURE, T_OCR_REGION, T_QRLENS, T_RECT, T_REDACT, T_RRECT, T_SELECT, T_SIGN, T_STAMP, T_TEXT, T_TEXTBOX, T_TRI, T_TXTSEL, T_FILL, T_CLOUD)
+from core.constants import (T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_COMMENT, T_DARROW, T_HAND, T_HL, T_IMAGE, T_INK, T_LASSO, T_LINE, T_MEASURE, T_OCR_REGION, T_QRLENS, T_RECT, T_REDACT, T_RRECT, T_SELECT, T_SIGN, T_STAMP, T_TEXT, T_TEXTBOX, T_TRI, T_TXTSEL, T_FILL, T_CLOUD, CLOSED_SHAPES)
 
 
 class ToolsBar(QToolBar):
@@ -94,7 +94,8 @@ class ToolsBar(QToolBar):
         """Formato (como en Office): define el estilo de lo próximo que se dibuje o cambia el del objeto seleccionado."""
         from utils.eyedropper import CPBtn
         self.addSeparator()
-        self.c_stroke = CPBtn(QColor(C['accent']), label=T("Color del trazo"), kind="stroke"); self.c_stroke.setFixedSize(30, 28)
+        self.c_stroke = CPBtn(QColor(C['accent']), True, label=T("Color del trazo (transparente = sin borde)"), kind="stroke"); self.c_stroke.setFixedSize(30, 28)
+        self._stroke = QColor(C['accent']); self._last_w = 1.5        # último color y grosor con borde
         self.c_fill = CPBtn(QColor(255, 255, 255, 0), True, label=T("Color de relleno"), kind="fill"); self.c_fill.setFixedSize(30, 28)
         from ui.icons import swatch_icon
         b_nofill = QToolButton(); b_nofill.setIcon(swatch_icon("nofill")); b_nofill.setToolTip(T("Sin relleno")); b_nofill.setStyleSheet(self._OFF)
@@ -102,19 +103,47 @@ class ToolsBar(QToolBar):
         self.sp_width = QDoubleSpinBox(); self.sp_width.setRange(0, 20); self.sp_width.setSingleStep(0.5)
         self.sp_width.setSpecialValueText(T("Sin borde"))           # 0 = figuras sin contorno
         b_noline = QToolButton(); b_noline.setIcon(swatch_icon("noline")); b_noline.setToolTip(T("Sin borde (solo figuras: rectángulo, elipse, triángulo…)")); b_noline.setStyleSheet(self._OFF)
-        b_noline.clicked.connect(lambda: self.sp_width.setValue(0))
+        b_noline.clicked.connect(lambda: self.sp_width.setValue(0)); self.b_noline = b_noline
         self.sp_width.setValue(1.5); self.sp_width.setSuffix(" pt"); self.sp_width.setToolTip(T("Grosor del trazo (0 = sin borde en figuras)")); self.sp_width.setFixedWidth(96)
         self.sp_op = QSpinBox(); self.sp_op.setRange(5, 100); self.sp_op.setValue(100); self.sp_op.setSuffix(" %")
         self.sp_op.setToolTip(T("Opacidad")); self.sp_op.setFixedWidth(84)
         for w in (self.c_stroke, self.c_fill, b_nofill, self.sp_width, b_noline, self.sp_op): self.addWidget(w)
         self._loading = False
-        for sig in (self.c_stroke.changed, self.c_fill.changed, self.sp_width.valueChanged, self.sp_op.valueChanged):
+        self.c_stroke.changed.connect(self._stroke_picked)
+        self.sp_width.valueChanged.connect(self._width_changed)
+        for sig in (self.c_fill.changed, self.sp_op.valueChanged):
             sig.connect(self._emit_format)
+        self.set_closed(True)
+
+    def set_closed(self, closed: bool):
+        """«Sin borde» solo vale para figuras cerradas (rectángulo, círculo, nube…): en líneas o flechas no quedaría nada."""
+        self._closed = closed
+        self.b_noline.setEnabled(closed); self.c_stroke._alpha = closed
+
+    def _show_stroke(self):
+        """El lápiz muestra «ninguno» si el grosor es 0."""
+        self.c_stroke.blockSignals(True)
+        self.c_stroke.set(QColor(255, 255, 255, 0) if self.sp_width.value() <= 0 else QColor(self._stroke))
+        self.c_stroke.blockSignals(False)
+
+    def _stroke_picked(self, c):
+        if c.alpha() == 0:                                  # lápiz → transparente = sin borde
+            if self._closed: self.sp_width.setValue(0)
+            else: self._show_stroke()
+            return
+        self._stroke = QColor(c)
+        if self.sp_width.value() <= 0:                      # elegir un color devuelve el borde
+            self.sp_width.blockSignals(True); self.sp_width.setValue(self._last_w or 1.5); self.sp_width.blockSignals(False)
+        self._emit_format()
+
+    def _width_changed(self, w):
+        if w > 0: self._last_w = w
+        self._show_stroke(); self._emit_format()
 
     def _emit_format(self, *_):
         if self._loading: return
         f = self.c_fill.color
-        self.format_changed.emit({"stroke": self.c_stroke.color, "fill": f if f.alpha() > 0 else None,
+        self.format_changed.emit({"stroke": QColor(self._stroke), "fill": f if f.alpha() > 0 else None,
                                   "width": self.sp_width.value(), "opacity": self.sp_op.value() / 100})
 
     def show_format(self, ann):
@@ -122,9 +151,11 @@ class ToolsBar(QToolBar):
         if ann is None: return
         self._loading = True
         try:
-            self.c_stroke.set(QColor(ann.stroke or C['accent']))
+            self.set_closed(ann.kind in CLOSED_SHAPES)
+            self._stroke = QColor(ann.stroke or C['accent'])
             self.c_fill.set(QColor(ann.fill) if ann.fill else QColor(255, 255, 255, 0))
             self.sp_width.setValue(ann.stroke_width); self.sp_op.setValue(round(ann.opacity * 100))
+            self._show_stroke()
         finally:
             self._loading = False
 
@@ -191,6 +222,8 @@ class ToolsBar(QToolBar):
 
     def activate(self, tid: str):
         self.current = tid
+        if hasattr(self, "b_noline"):                       # al dibujar una línea o flecha no hay «sin borde»
+            self.set_closed(tid in CLOSED_SHAPES or tid == T_SELECT)
         if tid in self._shape_ids:
             self._set_shape(tid)
         current = self._btns.get(tid)

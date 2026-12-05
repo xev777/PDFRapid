@@ -42,3 +42,30 @@ def test_botones_de_color_con_icono(qapp):
     b = CPBtn(QColor(255, 255, 255, 0), True, label="Relleno", kind="fill")
     assert b.text() == "" and not b.icon().isNull()                  # ya no dice «Ninguno»
     b.set(QColor("#1565c0")); assert "#1565C0" in b.toolTip()
+
+
+def test_objeto_invisible_se_marca_y_avisa(qapp, tmp_path):
+    from models.annotation import Ann
+    from ui.main_window import MainWindow
+    from ui.canvas import PageCanvas
+    p = str(tmp_path / "d.pdf"); d = pymupdf.open(); d.new_page(); d.save(p); d.close()
+    w = MainWindow(); w._open_path(p)
+    cv = w._viewer.canvases[0]
+    a = Ann("rect", x1=10, y1=10, x2=90, y2=60, stroke="#000000", fill=None, stroke_width=0)
+    assert a.invisible and not Ann("line", x1=0, y1=0, x2=9, y2=9, stroke_width=0).invisible
+    cv.anns.append(a); cv._setsel(a)
+    assert "invisible" in w.statusBar().currentMessage().lower()
+    assert PageCanvas.invisible_guides
+    cv.grab()                                                          # dibuja el contorno guía sin errores
+
+
+def test_lapiz_transparente_quita_el_borde_solo_en_figuras(qapp):
+    from ui.sidebar import ToolsBar as Toolbox
+    from core.constants import T_LINE, T_RECT
+    tb = Toolbox()
+    tb.activate(T_RECT); tb.c_stroke.set(QColor(255, 255, 255, 0))
+    assert tb.sp_width.value() == 0 and tb.c_stroke.color.alpha() == 0
+    tb.c_stroke.set(QColor("#123456"))
+    assert tb.sp_width.value() > 0
+    tb.activate(T_LINE)
+    assert not tb.b_noline.isEnabled()

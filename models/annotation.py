@@ -115,6 +115,11 @@ class Ann:
         ]
         return [self._rot(p, self.rotation) for p in pts]
 
+    @property
+    def invisible(self) -> bool:
+        """Figura cerrada sin relleno ni borde: no se ve ni se imprime, pero sigue ahí y se puede seleccionar."""
+        return self.kind in CLOSED_SHAPES and self.stroke_width <= 0 and not self.fill
+
     def hit(self, pt: QPointF, m=6) -> bool:
         if self.locked or self.hidden: return False
         return self.brect().adjusted(-m, -m, m, m).contains(self._rot(pt, -self.rotation))

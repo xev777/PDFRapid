@@ -47,10 +47,14 @@ def _rot_cursor():
     return _ROT_CURSOR
 
 
+INV_MSG = "Objeto invisible (sin relleno ni borde): se muestra con un contorno punteado que no se imprime."
+
+
 class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMixin, FillMixin, ImagesMixin, MeasureMixin):
     pending_signature = None               # PNG en base64 de la firma o sello a colocar
     pick_box = None                        # (callback, (ancho, alto) en pt): elegir con el ratón dónde va la firma digital
     pick_label = None                      # texto del recuadro de vista previa (None = «Firma»)
+    invisible_guides = True                # Vista → contorno punteado de los objetos sin relleno ni borde
     _pick_base = (None, None)              # (callback, tamaño inicial) para limitar el cambio con la rueda
     PICK_MIN, PICK_MAX = 0.35, 2.5         # la rueda cambia el tamaño entre el 35 % y el 250 % del elegido
 
@@ -318,6 +322,7 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
         a.selected = True
         self._sel = a
         self.sig_selected.emit(a)
+        if a.invisible and hasattr(self.window(), "_status"): self.window()._status(T(INV_MSG))
 
     # ── herramienta Medir ──
     def _measure_snap(self, pt, mods):
@@ -339,6 +344,8 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
         super().paintEvent(ev)
         if self.guides_visible and (self.guides["v"] or self.guides["h"]) or self._guide_preview or self._snap_lines:
             p = QPainter(self); self.paint_guides(p); p.end()
+        if PageCanvas.invisible_guides and any(a.invisible and not a.hidden for a in self.anns):
+            self._paint_invisible()
         if getattr(self, "_pick_ghost", None) and PageCanvas.pick_box and not getattr(self, "_picking", False):
             self._paint_pick_ghost()
         if self.tool == T_QRLENS and self.underMouse():           # marcar los QR que la lupa puede leer
@@ -371,6 +378,29 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
         w, h = (v * self._gk() for v in PageCanvas.pick_box[1])
         x = min(max(pos.x() - w / 2, 0), max(self.width() - w, 0)); y = min(max(pos.y() - h / 2, 0), max(self.height() - h, 0))
         return QRectF(x, y, w, h)
+
+    def _paint_invisible(self):
+        """Contorno punteado gris de los objetos que no se ven (sin relleno ni borde). Solo en pantalla: no se imprime."""
+        from ui.canvas_draw import cloud_path
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(QColor(128, 128, 128, 200), 1, Qt.PenStyle.DashLine); pen.setCosmetic(True)
+        for a in self.anns:
+            if not a.invisible or a.hidden: continue
+            r = QRectF(min(a.x1, a.x2), min(a.y1, a.y2), abs(a.x2 - a.x1), abs(a.y2 - a.y1))
+            p.save()
+            if a.rotation:
+                c = r.center(); p.translate(c); p.rotate(a.rotation); p.translate(-c)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            for col, off in ((QColor(255, 255, 255, 170), 1), (None, 0)):      # halo claro: se ve sobre fondos oscuros
+                pp = QPen(pen); pp.setDashOffset(off)
+                if col: pp.setColor(col)
+                p.setPen(pp)
+                if a.kind == "circle": p.drawEllipse(r)
+                elif a.kind == "cloud": p.drawPath(cloud_path(r))
+                elif a.kind == "rrect": p.drawRoundedRect(r, 8, 8)
+                else: p.drawRect(r)
+            p.restore()
+        p.end()
 
     def _paint_pick_ghost(self):
         """Vista previa de dónde quedará la firma: sigue al ratón; un clic la coloca."""
@@ -563,6 +593,11 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
 
     def mouseMoveEvent(self, ev):
         pt = QPointF(ev.position())
+        if not ev.buttons():                                   # ayuda emergente sobre un objeto invisible
+            inv = any(a.invisible and a.hit(pt) for a in self.anns)
+            if inv != getattr(self, "_tip_inv", False):
+                self._tip_inv = inv
+                self.setToolTip(T("Objeto invisible (sin relleno ni borde)") if inv else "")
         if getattr(self, "_picking", False):
             self._rb.setGeometry(QRect(self._rb_origin, ev.position().toPoint()).normalized())
             return

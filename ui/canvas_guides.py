@@ -30,6 +30,7 @@ class GuidesMixin:
         s = AppSettings()
         cls.guides_visible, cls.snap_guides, cls.snap_objects = s.get_bool("guides_visible", True), \
             s.get_bool("snap_guides", True), s.get_bool("snap_objects", True)
+        cls.invisible_guides = s.get_bool("invisible_guides", True)
         cls._opts_loaded = True
 
     def init_guides(self):

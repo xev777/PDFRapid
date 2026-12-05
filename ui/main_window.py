@@ -24,7 +24,7 @@ from core.settings import AppSettings
 from core.pdf_io import PasswordRequired, crypt_warning
 from ui import doc_tools, help_ui
 from models.annotation import Ann
-from core.constants import SOURCE_URL, DONATE_URL, APP_NAME, APP_VERSION, APP_TITLE, APP_TAGLINE, AUTOSAVE_MS, T_QRLENS, T_SELECT
+from core.constants import CLOSED_SHAPES, SOURCE_URL, DONATE_URL, APP_NAME, APP_VERSION, APP_TITLE, APP_TAGLINE, AUTOSAVE_MS, T_QRLENS, T_SELECT
 from core.logger import log
 
 
@@ -237,7 +237,8 @@ class MainWindow(QMainWindow):
         gm = sub(vm, T("Guías y ajuste"), "ruler")
         self._guide_acts = {}
         for key, label, sc in (("guides_visible", T("Mostrar guías"), "Ctrl+;"), ("snap_guides", T("Ajustar a guías"), None),
-                               ("snap_objects", T("Ajustar a objetos"), None)):
+                               ("snap_objects", T("Ajustar a objetos"), None),
+                               ("invisible_guides", T("Mostrar contorno de objetos invisibles"), None)):
             a = self._act(gm, label, lambda on, k=key: self.set_guide_option(k, on), sc)
             a.setCheckable(True); a.setChecked(getattr(PageCanvas, key)); self._guide_acts[key] = a
         gm.addSeparator()
@@ -555,7 +556,11 @@ class MainWindow(QMainWindow):
             for a in targets:
                 a.stroke = f["stroke"].name(); a.fill = f["fill"].name() if f["fill"] else None
                 a.stroke_width = f["width"]; a.opacity = f["opacity"]
-            cv._redraw(); cv._commit()
+                a.stroke_width = max(0.0 if a.kind in CLOSED_SHAPES else 0.5, a.stroke_width)   # una línea no puede quedar sin trazo
+            cv._redraw(); cv._commit(); cv.update()
+            if any(a.invisible for a in targets):
+                from ui.canvas import INV_MSG
+                self._status(T(INV_MSG))
 
     def _style_default(self, a):
         """Clic derecho → «Usar este estilo para lo nuevo» (a = objeto) o «Restablecer…» (a = None)."""
