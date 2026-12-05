@@ -87,11 +87,12 @@ class Eyedropper(QWidget):
 class CPBtn(QPushButton):
     changed = pyqtSignal(QColor)
 
-    def __init__(self, color: QColor = None, alpha=False, label="", parent=None):
+    def __init__(self, color: QColor = None, alpha=False, label="", parent=None, kind=None):
         super().__init__(parent)
         self._color = color or QColor("#000000")
         self._alpha = alpha
         self._lbl = label
+        self._kind = kind          # "fill" (bote), "stroke" (lápiz), "text" (A): icono que toma el color; None = muestra lisa
         self._restyle()
         self.clicked.connect(self._pick)
         self.setFixedSize(42, 30)
@@ -116,8 +117,23 @@ class CPBtn(QPushButton):
         self._restyle()
         self.changed.emit(color)
 
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if self._kind: self._restyle()
+
     def _restyle(self):
         r, g, b, a = self._color.red(), self._color.green(), self._color.blue(), self._color.alpha()
+        if self._kind:                              # como en los programas de dibujo: bote/lápiz con el color elegido
+            from core.i18n import T
+            from ui.icons import swatch_icon
+            ico = min(self.width(), self.height()) - 4 if self.width() < 100 else 22
+            self.setText(""); self.setIcon(swatch_icon(self._kind, self._color, max(16, ico)))
+            self.setIconSize(QSize(max(16, ico), max(16, ico)))
+            self.setStyleSheet("QPushButton{background:transparent;border:1px solid transparent;border-radius:6px;min-width:0;padding:0;}"
+                               "QPushButton:hover{background:rgba(127,127,127,40);border:1px solid rgba(127,127,127,90);}")
+            none = self._alpha and a == 0
+            self.setToolTip(f"{self._lbl}: {T('ninguno')}" if none else f"{self._lbl}  #{r:02X}{g:02X}{b:02X}")
+            return
         lum = (r * 299 + g * 587 + b * 114) // 1000
         tc = "#111" if lum > 128 else "#eee"
         bg = f"rgba({r},{g},{b},{a})" if self._alpha else f"rgb({r},{g},{b})"

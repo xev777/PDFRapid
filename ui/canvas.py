@@ -51,6 +51,17 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
     pending_signature = None               # PNG en base64 de la firma o sello a colocar
     pick_box = None                        # (callback, (ancho, alto) en pt): elegir con el ratón dónde va la firma digital
     pick_label = None                      # texto del recuadro de vista previa (None = «Firma»)
+    _pick_base = (None, None)              # (callback, tamaño inicial) para limitar el cambio con la rueda
+    PICK_MIN, PICK_MAX = 0.35, 2.5         # la rueda cambia el tamaño entre el 35 % y el 250 % del elegido
+
+    @classmethod
+    def resize_pick(cls, step):
+        """Rueda del ratón al colocar la firma (o un sello): agranda o achica el recuadro, con límites."""
+        cb, (w, h) = cls.pick_box
+        if cls._pick_base[0] is not cb: cls._pick_base = (cb, (w, h))
+        bw, bh = cls._pick_base[1]
+        k = min(max(w / bw * (1.1 if step > 0 else 1 / 1.1), cls.PICK_MIN), cls.PICK_MAX)
+        cls.pick_box = (cb, (bw * k, bh * k))
     fmt_clip = None                        # formato copiado con «Copiar formato» (dict de estilo)
     night = False                          # modo de lectura nocturno (colores invertidos y suavizados)
     rotation_step = None                   # grados por paso con Ctrl (de Preferencias; se lee una vez)
@@ -172,7 +183,7 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
                         chars = span.get("chars", [])
                         if not chars: continue
                         self._spans.append({
-                            "text": " ".join(c["c"] for c in chars),
+                            "text": "".join(c["c"] for c in chars),          # los espacios ya vienen como caracteres
                             "bbox": span["bbox"],
                             "vbbox": tuple(pymupdf.Rect(span["bbox"]) * rot),
                             "font": span.get("font", "Arial"),

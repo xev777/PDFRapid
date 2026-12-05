@@ -17,7 +17,7 @@ POSITIONS = {"br": "Abajo a la derecha", "bl": "Abajo a la izquierda", "tr": "Ar
 BOX_W, BOX_H, MARGIN = 210, 62, 36
 QR_BOX_W, QR_BOX_H = 240, 80          # con código QR hace falta algo más de espacio
 STYLES = {"text": "Recuadro con los datos", "qr": "Con código QR"}
-SIZES = {0.75: "Pequeño", 1.0: "Normal", 1.3: "Grande", 1.6: "Muy grande"}   # escala del sello visible
+SIZES = {0.45: "Mínimo", 0.6: "Muy pequeño", 0.75: "Pequeño", 1.0: "Normal", 1.3: "Grande", 1.6: "Muy grande"}   # escala del sello visible
 
 
 def box_size(style="text", scale=1.0):
@@ -269,7 +269,7 @@ def sign_pdf(src, out, p12_path, password, page_no=None, pos="br", visible=True,
         name = signer_name(signer)
         params = {"signer": name}
         from pyhanko.pdf_utils.text import TextBoxStyle
-        text = TextBoxStyle(font=stamp_font(src, pdf_password), font_size=round(8 * scale), leading=round(10 * scale))
+        text = TextBoxStyle(font=stamp_font(src, pdf_password), font_size=max(3, round(8 * scale)), leading=max(4, round(10 * scale)))
         if style == "qr":
             st = stamp.QRStampStyle(stamp_text="Firmado electrónicamente por:\n%(signer)s\nFecha: %(ts)s",
                                     border_width=0, innsep=2, text_box_style=text, timestamp_format="%d/%m/%Y %H:%M:%S")

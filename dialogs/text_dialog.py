@@ -45,13 +45,13 @@ class TextDialog(QDialog):
                                      self._toggle("S", T("Subrayado"), underline=True))
         for b in (self.fb, self.fi, self.fu): bar.addWidget(b)
         sep = QFrame(); sep.setFrameShape(QFrame.Shape.VLine); sep.setObjectName("sep"); bar.addWidget(sep)
-        self.cc = CPBtn(QColor(color), label="Color del texto"); self.cc.changed.connect(self._preview)
+        self.cc = CPBtn(QColor(color), label=T("Color del texto"), kind="text"); self.cc.changed.connect(self._preview)
         bar.addLayout(_swatch_row("", self.cc))
         lay.addLayout(bar)
 
         # caja (solo para «Caja de texto»)
-        self.cbg = CPBtn(QColor(box_bg) if box_bg else QColor(255, 255, 255, 0), True, label="Fondo de la caja")   # sin fondo: transparente
-        self.cbd = CPBtn(QColor(box_border), label="Borde de la caja")
+        self.cbg = CPBtn(QColor(box_bg) if box_bg else QColor(255, 255, 255, 0), True, label=T("Fondo de la caja"), kind="fill")   # sin fondo: transparente
+        self.cbd = CPBtn(QColor(box_border), label=T("Borde de la caja"), kind="stroke")
         self.sbw = QDoubleSpinBox(); self.sbw.setRange(0, 10); self.sbw.setSpecialValueText(T("Sin borde")); self.sbw.setValue(box_bw); self.sbw.setSuffix(" pt")
         self.sbw.setSingleStep(0.5); self.sbw.setFixedWidth(100)
         if box:

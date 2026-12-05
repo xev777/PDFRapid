@@ -94,13 +94,14 @@ class ToolsBar(QToolBar):
         """Formato (como en Office): define el estilo de lo próximo que se dibuje o cambia el del objeto seleccionado."""
         from utils.eyedropper import CPBtn
         self.addSeparator()
-        self.c_stroke = CPBtn(QColor(C['accent']), label="Color del trazo"); self.c_stroke.setFixedSize(30, 24)
-        self.c_fill = CPBtn(QColor(255, 255, 255, 0), True, label="Relleno (transparente = sin relleno)"); self.c_fill.setFixedSize(30, 24)
-        b_nofill = QToolButton(); b_nofill.setText("∅"); b_nofill.setToolTip(T("Sin relleno")); b_nofill.setStyleSheet(self._OFF)
+        self.c_stroke = CPBtn(QColor(C['accent']), label=T("Color del trazo"), kind="stroke"); self.c_stroke.setFixedSize(30, 28)
+        self.c_fill = CPBtn(QColor(255, 255, 255, 0), True, label=T("Color de relleno"), kind="fill"); self.c_fill.setFixedSize(30, 28)
+        from ui.icons import swatch_icon
+        b_nofill = QToolButton(); b_nofill.setIcon(swatch_icon("nofill")); b_nofill.setToolTip(T("Sin relleno")); b_nofill.setStyleSheet(self._OFF)
         b_nofill.clicked.connect(lambda: self.c_fill.set(QColor(255, 255, 255, 0)))
         self.sp_width = QDoubleSpinBox(); self.sp_width.setRange(0, 20); self.sp_width.setSingleStep(0.5)
         self.sp_width.setSpecialValueText(T("Sin borde"))           # 0 = figuras sin contorno
-        b_noline = QToolButton(); b_noline.setText("⊘"); b_noline.setToolTip(T("Sin borde (solo figuras: rectángulo, elipse, triángulo…)")); b_noline.setStyleSheet(self._OFF)
+        b_noline = QToolButton(); b_noline.setIcon(swatch_icon("noline")); b_noline.setToolTip(T("Sin borde (solo figuras: rectángulo, elipse, triángulo…)")); b_noline.setStyleSheet(self._OFF)
         b_noline.clicked.connect(lambda: self.sp_width.setValue(0))
         self.sp_width.setValue(1.5); self.sp_width.setSuffix(" pt"); self.sp_width.setToolTip(T("Grosor del trazo (0 = sin borde en figuras)")); self.sp_width.setFixedWidth(96)
         self.sp_op = QSpinBox(); self.sp_op.setRange(5, 100); self.sp_op.setValue(100); self.sp_op.setSuffix(" %")

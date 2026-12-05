@@ -490,6 +490,10 @@ class Viewer(QWidget):
                 self.hruler.cursor_g = self.vruler.cursor_g = None
                 self._update_rulers()
             return False
+        if ev.type() == QEvent.Type.Wheel and PageCanvas.pick_box and not ev.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            PageCanvas.resize_pick(1 if ev.angleDelta().y() > 0 else -1)   # rueda: tamaño del recuadro a colocar
+            for cv in self.canvases: cv.update()
+            return True
         if ev.type() == QEvent.Type.Wheel and ev.modifiers() & Qt.KeyboardModifier.ControlModifier:
             self.wheel_zoom.emit(1 if ev.angleDelta().y() > 0 else -1)      # Ctrl + rueda = zoom
             return True

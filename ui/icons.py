@@ -152,3 +152,44 @@ def get_toggle_icon(name: str, size: int = 20) -> QIcon:
     icon.addPixmap(_tint_pixmap(svg_inner, C["icon_active"], size), QIcon.Mode.Normal, QIcon.State.On)
     _cache[key] = icon
     return icon
+
+
+# ── muestras de color de la barra de formato (como en los programas de dibujo): el icono toma el color elegido
+_NONE_SLASH = '<path d="M3.5 22.5L20.5 17.5" stroke="#e53935" stroke-width="1.6" stroke-linecap="round"/>'
+_SWATCH = {
+    # bote de pintura inclinado, con la pintura del color elegido y una gota que cae
+    "fill": ('<path d="M4.5 10.5l6-6 6.5 6.5-6 6z" fill="{c}" stroke="{ink}" stroke-width="1.4" stroke-linejoin="round"/>'
+             '<path d="M8.6 6.4L6.8 4.6a1.6 1.6 0 012.3-2.3l2 2" fill="none" stroke="{ink}" stroke-width="1.3" stroke-linecap="round"/>'
+             '<path d="M19.6 11.6c-.9 1.2-1.4 2-1.4 2.6a1.4 1.4 0 002.8 0c0-.6-.5-1.4-1.4-2.6z" fill="{c}" stroke="{ink}" stroke-width=".9"/>'),
+    # lápiz con la punta del color elegido
+    "stroke": ('<path d="M15.5 2.8l3.7 3.7-9.7 9.7-4.6.9.9-4.6z" fill="none" stroke="{ink}" stroke-width="1.4" stroke-linejoin="round"/>'
+               '<path d="M5.8 12.5l3.7 3.7-4.6.9z" fill="{c}" stroke="{ink}" stroke-width="1" stroke-linejoin="round"/>'
+               '<path d="M13.6 4.7l3.7 3.7" stroke="{ink}" stroke-width="1.2"/>'),
+    # letra A (color del texto)
+    "text": '<path d="M6 15.5L11 3.5h2l5 12M8.2 11h7.6" fill="none" stroke="{ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+}
+
+
+def swatch_icon(kind: str, color: QColor = None, size: int = 22) -> QIcon:
+    """Icono de «relleno» (bote) o «trazo» (lápiz) con el color elegido y, debajo, una barra de ese color.
+    Sin color (None o transparente): barra blanca tachada en rojo, el símbolo habitual de «ninguno».
+    kind = "nofill" / "noline": botón para quitar el relleno o el borde."""
+    ink = C["icon"]
+    none = color is None or color.alpha() == 0
+    c = "#ffffff" if none else color.name()
+    if kind == "nofill":
+        inner = '<rect x="4" y="4" width="16" height="16" rx="1.5" fill="#ffffff" stroke="{ink}" stroke-width="1.3"/>' \
+                '<path d="M5 19L19 5" stroke="#e53935" stroke-width="2" stroke-linecap="round"/>'
+    elif kind == "noline":
+        inner = '<rect x="4" y="4" width="16" height="16" rx="1.5" fill="none" stroke="{ink}" stroke-width="3" stroke-dasharray="0"/>' \
+                '<rect x="8" y="8" width="8" height="8" fill="none" stroke="{ink}" stroke-width=".8" opacity=".5"/>' \
+                '<path d="M3.5 20.5L20.5 3.5" stroke="#e53935" stroke-width="2" stroke-linecap="round"/>'
+    else:
+        inner = _SWATCH[kind] + '<rect x="2.5" y="17.5" width="19" height="5" rx="1" fill="{c}" stroke="{ink}" stroke-width=".8"/>'
+        if none: inner += _NONE_SLASH
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' + inner.replace("{c}", c).replace("{ink}", ink) + "</svg>"
+    pm = QPixmap(size * 2, size * 2); pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    QSvgRenderer(QByteArray(svg.encode("utf-8"))).render(p, QRectF(0, 0, size * 2, size * 2)); p.end()
+    pm.setDevicePixelRatio(2)
+    return QIcon(pm)

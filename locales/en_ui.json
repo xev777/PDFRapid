@@ -1196,5 +1196,16 @@
  "El autor de este documento no permite modificarlo, así que no se pueden extraer páginas.": "The author of this document does not allow changes, so pages cannot be extracted.",
  "Elige otro nombre: no se puede reemplazar el documento abierto.": "Choose another name: the open document cannot be replaced.",
  "Extraídas {0} página(s) a {1}": "Extracted {0} page(s) to {1}",
- "Se guardaron {0} página(s) en:\n{1}\n\n¿Abrir el nuevo PDF en otra pestaña?": "{0} page(s) saved to:\n{1}\n\nOpen the new PDF in another tab?"
+ "Se guardaron {0} página(s) en:\n{1}\n\n¿Abrir el nuevo PDF en otra pestaña?": "{0} page(s) saved to:\n{1}\n\nOpen the new PDF in another tab?",
+ "Mínimo": "Smallest",
+ "Muy pequeño": "Very small",
+ "Color de relleno": "Fill colour",
+ "ninguno": "none",
+ "Haz clic donde quieres la firma (el recuadro muestra su tamaño); la rueda del ratón la agranda o achica, o arrastra para otro tamaño. Esc cancela.": "Click where you want the signature (the box shows its size); the mouse wheel makes it bigger or smaller, or drag for another size. Esc cancels.",
+ "Relleno": "Fill",
+ "Borde caja": "Box border",
+ "Color del texto": "Text colour",
+ "Fondo de la caja": "Box background",
+ "Borde de la caja": "Box border",
+ "Color del trazo": "Stroke colour"
 }

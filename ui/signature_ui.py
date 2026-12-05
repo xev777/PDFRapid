@@ -231,17 +231,18 @@ def pick_signature_box(win, dlg):
 
     def done(page, box):
         restore()
-        _finish_sign(win, dlg, page, signing.visible_to_pdf_box(v.doc[page], box))
+        k = min(max((box[2] - box[0]) / size[0], 0.3), 3.0)          # la letra sigue al tamaño (rueda o arrastre)
+        _finish_sign(win, dlg, page, signing.visible_to_pdf_box(v.doc[page], box), dlg.cb_size.currentData() * k)
 
     def cancel():
         PageCanvas.pick_box = None; restore(); win._status(T("Firma cancelada."))
     esc.activated.connect(cancel)
     PageCanvas.pick_box = (done, size)
     for cv in v.canvases: cv.setCursor(Qt.CursorShape.CrossCursor)
-    win._status(T("Haz clic donde quieres la firma (el recuadro muestra su tamaño) o arrastra para otro tamaño. Esc cancela."))
+    win._status(T("Haz clic donde quieres la firma (el recuadro muestra su tamaño); la rueda del ratón la agranda o achica, o arrastra para otro tamaño. Esc cancela."))
 
 
-def _finish_sign(win, dlg, page, box):
+def _finish_sign(win, dlg, page, box, scale=None):
     v = win._viewer
     base = os.path.splitext(v.path)[0]
     out, _ = QFileDialog.getSaveFileName(win, T("Guardar documento firmado"), base + "_firmado.pdf", T("PDF Files (*.pdf)"))
@@ -258,7 +259,7 @@ def _finish_sign(win, dlg, page, box):
             return signing.sign_pdf(v.path, out, None, None, page, pos, dlg.cb_vis.isChecked(), dlg.ed_reason.text(),
                                     dlg.ed_loc.text(), pdf_password=pw, box=box, style=dlg.cb_style.currentData(),
                                     qr_url=dlg.ed_url.text().strip(), signer=signer, tsa_url=tsa,
-                                    scale=dlg.cb_size.currentData(), ltv=dlg.cb_ltv.isChecked())
+                                    scale=scale or dlg.cb_size.currentData(), ltv=dlg.cb_ltv.isChecked())
         finally:
             if sess is not None: sess.close()
     name, err = run_with_progress(win, T("Firmar"), T("Firmando el documento…") if not tsa
