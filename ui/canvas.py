@@ -457,6 +457,7 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
                 return
             if h >= 0:
                 self._snap(); self._handle = h; self._dragl = pt
+                self._rs0 = (self._sel.x1, self._sel.y1, self._sel.x2, self._sel.y2, [q[:] for q in self._sel.points], pt)
                 return
         self._mv0 = None; self._snap_lines = []
         if self.tool == T_SELECT and self._table_press(pt, ev.modifiers()):   # celdas y líneas de una tabla elegida
@@ -596,6 +597,29 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
             self.setToolTip("")
         return False
 
+    def _resize_prop(self, pt) -> bool:
+        """Ctrl + tirador: cambia el tamaño sin deformar (misma proporción que al empezar a arrastrar)."""
+        a, st = self._sel, getattr(self, "_rs0", None)
+        if not st: return False
+        x1, y1, x2, y2, pts, p0 = st
+        w0, h0 = abs(x2 - x1), abs(y2 - y1)
+        if w0 < 2 or h0 < 2: return False                          # líneas: no hay proporción que guardar
+        a.x1, a.y1, a.x2, a.y2, a.points = x1, y1, x2, y2, [q[:] for q in pts]
+        hi = {1: 2, 3: 5, 4: 7, 6: 7}.get(self._handle, self._handle)     # un lado arrastra también el otro eje
+        dx, dy = pt.x() - p0.x(), pt.y() - p0.y()
+        r = math.radians(-a.rotation)                              # al marco del objeto (puede estar girado)
+        ox, oy = dx * math.cos(r) - dy * math.sin(r), dx * math.sin(r) + dy * math.cos(r)
+        sx, sy = (-1 if hi in (0, 5) else 1), (-1 if hi in (0, 2) else 1)
+        if self._handle in (3, 4): k = (w0 + sx * ox) / w0
+        elif self._handle in (1, 6): k = (h0 + sy * oy) / h0
+        else: k = max((w0 + sx * ox) / w0, (h0 + sy * oy) / h0)
+        k = max(k, 4 / min(w0, h0))
+        ox, oy = sx * (k - 1) * w0, sy * (k - 1) * h0
+        r = -r                                                     # de vuelta a la pantalla
+        a.resize(hi, ox * math.cos(r) - oy * math.sin(r), ox * math.sin(r) + oy * math.cos(r))
+        self._dragl = pt
+        return True
+
     def mouseMoveEvent(self, ev):
         pt = QPointF(ev.position())
         if ev.buttons() & Qt.MouseButton.LeftButton and self.tool == T_FILL and self._drag_fill(pt):
@@ -669,6 +693,9 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
                     self._redraw()
                     return
                 if self._handle >= 0 and self._sel:
+                    if ev.modifiers() & Qt.KeyboardModifier.ControlModifier and self._resize_prop(pt):
+                        self._redraw()
+                        return
                     pt = self._magnet_pt(pt, ev.modifiers(), [self._sel])
                     dx = pt.x() - self._dragl.x()
                     dy = pt.y() - self._dragl.y()
