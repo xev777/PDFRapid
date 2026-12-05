@@ -226,6 +226,8 @@ def _add_native(page, a):
     elif k == "redact":                               # pendiente: Acrobat/Foxit lo muestran para aplicarlo
         annot = page.add_redact_annot(r, fill=(0, 0, 0))
         style = False
+    elif k == "table" and a.get("table"):
+        return _add_table(page, a, r, op)
     elif k == "cross":                                # ✗: anotación de tinta con dos trazos (la entienden todos los lectores)
         tl, tr, br, bl = _rotated([r.tl, r.tr, r.br, r.bl], rot, cx, cy)
         annot = page.add_ink_annot([[tuple(tl), tuple(br)], [tuple(tr), tuple(bl)]])
@@ -325,6 +327,131 @@ def _add_native(page, a):
         annot.set_opacity(op)
     annot.update()
     return annot
+
+
+_BASE14 = {("He", 0, 0): "helv", ("He", 1, 0): "HeBo", ("He", 0, 1): "HeIt", ("He", 1, 1): "HeBI",
+           ("Ti", 0, 0): "TiRo", ("Ti", 1, 0): "TiBo", ("Ti", 0, 1): "TiIt", ("Ti", 1, 1): "TiBI",
+           ("Co", 0, 0): "Cour", ("Co", 1, 0): "CoBo", ("Co", 0, 1): "CoIt", ("Co", 1, 1): "CoBI"}
+
+
+def _base14(font, bold, italic) -> str:
+    f = (font or "").lower()
+    fam = "Ti" if ("times" in f or "serif" in f and "sans" not in f or "georgia" in f) else \
+          "Co" if ("courier" in f or "mono" in f or "consol" in f) else "He"
+    return _BASE14[(fam, int(bool(bold)), int(bool(italic)))]
+
+
+_BASE14_NAMES = {"helv": "Helvetica", "HeBo": "Helvetica-Bold", "HeIt": "Helvetica-Oblique", "HeBI": "Helvetica-BoldOblique",
+                 "TiRo": "Times-Roman", "TiBo": "Times-Bold", "TiIt": "Times-Italic", "TiBI": "Times-BoldItalic",
+                 "Cour": "Courier", "CoBo": "Courier-Bold", "CoIt": "Courier-Oblique", "CoBI": "Courier-BoldOblique"}
+
+
+def _pdf_str(s: str) -> str:
+    out = []
+    for b in s.encode("cp1252", "replace"):
+        ch = chr(b)
+        out.append("\\" + ch if ch in "()\\" else ch if 32 <= b < 127 else "\\%03o" % b)
+    return "(" + "".join(out) + ")"
+
+
+_FONTS = {}
+
+
+def _font(name):
+    """Métricas reales de la fuente base-14 (get_text_length no conoce HeBo, TiIt…)."""
+    if name not in _FONTS: _FONTS[name] = pymupdf.Font(name.lower())
+    return _FONTS[name]
+
+
+def _wrap(text, font, size, width) -> list:
+    lines = []
+    for para in text.split("\n"):
+        cur = ""
+        for word in para.split(" "):
+            cand = word if not cur else cur + " " + word
+            if cur and _font(font).text_length(cand, fontsize=size) > width:
+                lines.append(cur); cur = word
+            else:
+                cur = cand
+        lines.append(cur)
+    return lines
+
+
+def _styled_text_ap(page, annot, r, text, font, size, color, align):
+    """Apariencia propia del texto con negrita/cursiva (FreeText de MuPDF solo sabe Helv/TiRo/Cour normales):
+    fuente base-14 con codificación WinAnsi, ajuste de línea y alineación como en pantalla."""
+    doc = page.parent
+    kind, val = doc.xref_get_key(annot.xref, "AP/N")
+    if kind != "xref": return
+    apx = int(val.split()[0])
+    ph = page.rect.height
+    x0, top, w = r.x0, ph - r.y0, r.width
+    rgb = _rgb(color) or (0, 0, 0)
+    lead = size * 1.17
+    ops = [f"q {r.x0:.2f} {ph - r.y1:.2f} {r.width:.2f} {r.height:.2f} re W n BT /F1 {size:.2f} Tf "
+           f"{rgb[0]:.3f} {rgb[1]:.3f} {rgb[2]:.3f} rg"]
+    for i, ln in enumerate(_wrap(text, font, size, w - 1)):
+        lw = _font(font).text_length(ln, fontsize=size)
+        x = x0 + (w - lw if align == "right" else (w - lw) / 2 if align == "center" else 0)
+        y = top - size * 0.93 - i * lead
+        ops.append(f"1 0 0 1 {x:.2f} {y:.2f} Tm {_pdf_str(ln)} Tj")
+    ops.append("ET Q")
+    doc.xref_set_key(apx, "Resources", "<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/%s/Encoding/WinAnsiEncoding>>>>>>"
+                     % _BASE14_NAMES[font])
+    doc.update_stream(apx, "\n".join(ops).encode("latin-1"))
+
+
+def _add_table(page, a, r, op):
+    """Tabla: un recuadro invisible lleva los datos (/PdfgmData) y las partes visibles van como anotaciones
+    auxiliares (/PdfgmPart) que se regeneran al guardar: rellenos, bordes y un texto por celda."""
+    from core import table as tb
+    t = a["table"]
+    hidden = bool(a.get("hidden"))
+    parts = []
+
+    def part(annot):
+        annot.set_opacity(op)
+        if hidden: annot.set_flags(annot.flags | pymupdf.PDF_ANNOT_IS_HIDDEN)
+        annot.update(); page.parent.xref_set_key(annot.xref, KEY_PART, "true"); parts.append(annot)
+
+    xs, ys = tb.edges(t["cw"], r.x0, r.width), tb.edges(t["rh"], r.y0, r.height)
+    for i in range(t["rows"]):
+        for j in range(t["cols"]):
+            f = tb.fill_of(t, i, j)
+            if f:
+                q = page.add_rect_annot(pymupdf.Rect(xs[j], ys[i], xs[j + 1], ys[i + 1]))
+                q.set_colors(stroke=[], fill=_rgb(f)); q.set_border(width=0); part(q)
+
+    def line(p1, p2, g):
+        b = t["borders"][g]
+        ln = page.add_line_annot(pymupdf.Point(*p1), pymupdf.Point(*p2))
+        ln.set_colors(stroke=_rgb(b["color"])); ln.set_border(width=b["width"]); part(ln)
+    if t["borders"]["h"]["width"] > 0:
+        for y in ys[1:-1]: line((r.x0, y), (r.x1, y), "h")
+    if t["borders"]["v"]["width"] > 0:
+        for x in xs[1:-1]: line((x, r.y0), (x, r.y1), "v")
+    if t["borders"]["outer"]["width"] > 0:
+        o = page.add_rect_annot(r); b = t["borders"]["outer"]
+        o.set_colors(stroke=_rgb(b["color"]), fill=None); o.set_border(width=b["width"]); part(o)
+    elif t.get("hl_outer") and t["borders"]["h"]["width"] > 0:
+        line((r.x0, r.y0), (r.x1, r.y0), "h"); line((r.x0, r.y1), (r.x1, r.y1), "h")
+    for i in range(t["rows"]):
+        for j in range(t["cols"]):
+            txt = tb.cell(t, i, j).get("text", "")
+            if not txt.strip(): continue
+            spec = tb.font_of(t, i, j)
+            cr = pymupdf.Rect(xs[j] + 1.5, ys[i] + 1, xs[j + 1] - 1.5, ys[i + 1] - 0.5)
+            fn = _base14(spec["font"], spec["bold"], spec["italic"])
+            ft = page.add_freetext_annot(cr, txt, fontsize=spec["size"], fontname=fn,
+                                         text_color=_rgb(tb.text_color_of(t, i, j)), border_width=0,
+                                         align={"center": 1, "right": 2}.get(spec["align"], 0))
+            part(ft)
+            if fn not in ("helv", "TiRo", "Cour"):          # negrita o cursiva: apariencia propia con la fuente correcta
+                _styled_text_ap(page, ft, cr, txt, fn, spec["size"], tb.text_color_of(t, i, j), spec["align"])
+    main = page.add_rect_annot(r)                        # lleva los datos; sin borde ni relleno: no se ve
+    main.set_colors(stroke=[], fill=None); main.set_border(width=0); main.set_opacity(op)
+    main.update()
+    return main
 
 
 def _add_thread(page, parent, a, pt):

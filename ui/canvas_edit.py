@@ -52,7 +52,7 @@ class EditMixin:
             elif chosen in arr: arr[chosen]()
             return
         if hit:
-            KIND_NAMES = {"cross": "Cruz ✗", "line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado",
+            KIND_NAMES = {"table": "Tabla", "cross": "Cruz ✗", "line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado",
                           "circle": "Círculo", "triangle": "Triángulo", "text": "Texto",
                           "textbox": "Caja de texto", "highlight": "Resaltado", "comment": "Comentario",
                           "arrow": "Flecha →", "darrow": "Flecha ↔", "arrow_shape": "Figura flecha", "cloud": "Nube de revisión", "image": "Imagen",
@@ -75,6 +75,7 @@ class EditMixin:
             ae = menu.addAction(get_icon("text"), T("Editar texto…")) if hit.kind in ("text", "textbox", "comment") else None
             acr = menu.addAction(get_icon("crop"), T("Recortar imagen…")) if hit.kind == "image" and hit.image_data else None
             menu.addSeparator()
+            tbl = self._table_menu(menu, hit) if hit.kind == "table" and hit.table else {}
             adup = menu.addAction(get_icon("duplicate"), T("Duplicar"))
             menu.addSeparator()
             apr = menu.addAction(get_icon("format"), T("Formato del objeto…"))
@@ -95,6 +96,7 @@ class EditMixin:
             elif chosen == apr: self._props_dlg(hit)
             elif chosen == adel: self._delete_sel()
             elif chosen in arr: arr[chosen]()
+            elif chosen in tbl: tbl[chosen]()
         else:
             apaste = menu.addAction(get_icon("paste"), T("Pegar"))
             md = QApplication.clipboard().mimeData()

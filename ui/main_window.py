@@ -554,6 +554,8 @@ class MainWindow(QMainWindow):
             if not targets: continue
             cv._snap()
             for a in targets:
+                if a.kind == "table" and a.table:
+                    cv.table_format(a, f); continue
                 a.stroke = f["stroke"].name(); a.fill = f["fill"].name() if f["fill"] else None
                 a.stroke_width = f["width"]; a.opacity = f["opacity"]
                 a.stroke_width = max(0.0 if a.kind in CLOSED_SHAPES else 0.5, a.stroke_width)   # una línea no puede quedar sin trazo

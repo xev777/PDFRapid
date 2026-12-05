@@ -12,7 +12,7 @@ from PyQt6.QtCore import (Qt, pyqtSignal, QPointF, QRectF, QRect, QSize, QPoint,
 from PyQt6.QtGui import (QPixmap, QImage, QPainter, QPen, QColor, QCursor)
 from models.annotation import Ann
 from dialogs.text_dialog import TextDialog
-from core.constants import (HANDLE_CURSORS, T_ARROW, T_COMMENT, T_DARROW, T_HAND, T_IMAGE, T_INK, T_LASSO, T_LINE, T_MEASURE, T_OCR_REGION, T_QRLENS, T_SELECT, T_SIGN, T_STAMP, T_TEXT, T_TEXTBOX, T_TXTSEL, T_FILL)
+from core.constants import (HANDLE_CURSORS, T_ARROW, T_COMMENT, T_DARROW, T_HAND, T_IMAGE, T_INK, T_LASSO, T_LINE, T_MEASURE, T_OCR_REGION, T_QRLENS, T_SELECT, T_SIGN, T_STAMP, T_TEXT, T_TEXTBOX, T_TXTSEL, T_FILL, T_TABLE)
 from core.logger import log
 from ui.canvas_draw import DrawMixin
 from ui.canvas_edit import EditMixin
@@ -22,6 +22,7 @@ from ui.canvas_arrange import ArrangeMixin
 from ui.canvas_fill import FillMixin
 from ui.canvas_images import ImagesMixin
 from ui.canvas_measure import MeasureMixin, Scale
+from ui.canvas_table import TableMixin
 from ui import qr_lens
 from core.settings import AppSettings
 from ui.styles import C
@@ -50,7 +51,7 @@ def _rot_cursor():
 INV_MSG = "Objeto invisible (sin relleno ni borde): se muestra con un contorno punteado que no se imprime."
 
 
-class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMixin, FillMixin, ImagesMixin, MeasureMixin):
+class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMixin, FillMixin, ImagesMixin, MeasureMixin, TableMixin):
     pending_signature = None               # PNG en base64 de la firma o sello a colocar
     pick_box = None                        # (callback, (ancho, alto) en pt): elegir con el ratón dónde va la firma digital
     pick_label = None                      # texto del recuadro de vista previa (None = «Firma»)
@@ -344,6 +345,8 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
         super().paintEvent(ev)
         if self.guides_visible and (self.guides["v"] or self.guides["h"]) or self._guide_preview or self._snap_lines:
             p = QPainter(self); self.paint_guides(p); p.end()
+        if self._tsel:
+            p = QPainter(self); self._paint_tsel(p); p.end()
         if PageCanvas.invisible_guides and any(a.invisible and not a.hidden for a in self.anns):
             self._paint_invisible()
         if getattr(self, "_pick_ghost", None) and PageCanvas.pick_box and not getattr(self, "_picking", False):
@@ -456,6 +459,8 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
                 self._snap(); self._handle = h; self._dragl = pt
                 return
         self._mv0 = None; self._snap_lines = []
+        if self.tool == T_SELECT and self._table_press(pt, ev.modifiers()):   # celdas y líneas de una tabla elegida
+            return
         if self.tool == T_SELECT and self._guide_press(pt):
             return
         if self.tool in (T_SELECT, T_TXTSEL) and not any(a.hit(pt) for a in self.anns):
@@ -595,6 +600,10 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
         pt = QPointF(ev.position())
         if ev.buttons() & Qt.MouseButton.LeftButton and self.tool == T_FILL and self._drag_fill(pt):
             return
+        if ev.buttons() & Qt.MouseButton.LeftButton and self._table_drag(pt):
+            return
+        if not ev.buttons() and self.tool == T_SELECT and self._table_hover(pt):
+            return
         if not ev.buttons():                                   # ayuda emergente sobre un objeto invisible
             inv = any(a.invisible and a.hit(pt) for a in self.anns)
             if inv != getattr(self, "_tip_inv", False):
@@ -684,6 +693,7 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
 
     def mouseReleaseEvent(self, ev):
         if self._end_fill_drag(): return
+        if self._table_release(): return
         if getattr(self, "_picking", False):
             self._picking = False; self._rb.hide()
             self._finish_pick(QRectF(self._rb.geometry()))
@@ -740,6 +750,13 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
                     self._moving = False
                     self._commit()
                     return
+            if self._drawing and self.tool == T_TABLE:          # tabla: recuadro (o clic) y luego filas/columnas
+                self._drawing = False
+                a = self._ask_table(self._drag0, pt)
+                if a:
+                    self.anns.append(a); self._setsel(a); self._commit()
+                self._redraw()
+                return
             if self._drawing:
                 self._drawing = False
                 pt = self._snap_angle(self._drag0, self._magnet_pt(pt, ev.modifiers()), ev.modifiers())
@@ -777,6 +794,10 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
         try:
             if self.tool == T_SELECT:
                 for a in reversed(self.anns):
+                    if a.kind == "table" and a.table and a.hit(pt) and not a.locked:
+                        if not a.selected: self._pick(a)
+                        self._table_edit_at(a, pt)
+                        return
                     if a.kind in ("text", "textbox") and a.hit(pt):
                         self._open_inline(a)
                         return
@@ -809,6 +830,7 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
             if k == Qt.Key.Key_Backspace and self._mpoly_back(): return
             if k == Qt.Key.Key_Escape and (self._mpoly or self._measure):
                 self._mpoly_reset(); self._measure = None; self.update(); return
+        if self._table_key(ev): return
         if k in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             self._delete_sel()
         elif k == Qt.Key.Key_Escape:

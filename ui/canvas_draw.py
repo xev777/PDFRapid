@@ -8,7 +8,7 @@ from PyQt6.QtGui import (QPixmap, QPainter, QPen, QBrush, QColor, QFont,
                          QFontMetrics, QPolygonF, QPainterPath)
 from models.annotation import Ann, REVIEW_STATES
 from core.i18n import T
-from core.constants import (CLOSED_SHAPES, HS, T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_DARROW, T_HL, T_LINE, T_RECT, T_RRECT, T_TEXTBOX, T_TRI, T_CLOUD)
+from core.constants import (CLOSED_SHAPES, HS, T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_DARROW, T_HL, T_LINE, T_RECT, T_RRECT, T_TEXTBOX, T_TRI, T_CLOUD, T_TABLE)
 from core.logger import log
 from ui.styles import C
 
@@ -87,6 +87,12 @@ class DrawMixin:
                         p.drawPixmap(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)).toRect(), pixmap)
                     except Exception:
                         p.fillRect(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)), QColor(200,200,200))
+            elif a.kind == "table" and a.table:
+                from ui.canvas_table import paint_table, table_rect
+                ed = getattr(self, "_tedit", None)
+                paint_table(p, table_rect(a), a.table, Ann.SCALE, op,
+                            skip_text=(ed[2], ed[3]) if ed and ed[1] is a else None)
+                p.setOpacity(1.0)
             elif a.kind == "cross":                  # ✗ de formulario: las dos diagonales de su caja
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.drawLine(QPointF(x1, y1), QPointF(x2, y2)); p.drawLine(QPointF(x2, y1), QPointF(x1, y2))
@@ -251,7 +257,7 @@ class DrawMixin:
             c = QColor(self.p_stroke)
             c.setAlpha(80)
             p.fillRect(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)), c)
-        elif self.tool in (T_TEXTBOX, T_RECT):
+        elif self.tool in (T_TEXTBOX, T_RECT, T_TABLE):
             p.drawRect(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)))
         elif self.tool == T_RRECT:
             p.drawRoundedRect(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)), 10, 10)

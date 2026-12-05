@@ -11,7 +11,7 @@ from core.i18n import T, Tf
 from ui.icons import get_icon
 
 LINE_KINDS = ("line", "arrow", "darrow", "arrow_shape")
-NO_MIRROR = ("text", "textbox", "comment", "highlight", "underline", "strikeout", "redact", "signature")
+NO_MIRROR = ("table", "text", "textbox", "comment", "highlight", "underline", "strikeout", "redact", "signature")
 NO_SIZE = ("text", "comment")             # su tamaño lo da el texto o el icono
 STYLE_KEYS = ("stroke", "stroke_style", "stroke_width", "fill", "opacity", "font_name", "font_size", "font_bold",
               "font_italic", "font_underline", "text_color", "text_align", "box_bg", "box_border", "box_bw",

@@ -12,7 +12,7 @@ from ui.icons import get_icon
 
 # ventana o panel (nombre de la clase) → ficha
 CLASS_TOPICS = {
-    "DonateDialog": "donar",
+    "DonateDialog": "donar", "TableDialog": "tabla",
     "BatchDialog": "lotes", "GeometryDialog": "organizar", "CompareDialog": "comparar", "ProtectDialog": "proteger",
     "LinkDialog": "enlaces", "FieldDialog": "formularios", "FormPanel": "formularios", "CommentsPanel": "comentarios",
     "PageCropDialog": "recortar", "FolderSearchDialog": "buscar_carpeta", "PrintDialog": "imprimir",
@@ -25,6 +25,7 @@ CLASS_TOPICS = {
 }
 # ventanas sin clase propia: título (texto original en español) → ficha
 TITLE_TOPICS = {
+    "Insertar tabla": "tabla",
     "Escala de medición": "medir", "Voz y velocidad": "leer_voz",
     "Detectar campos de formulario": "formularios", "Mis iniciales": "rellenar_firmar",
     "Convertir imagen en objeto": "imagenes_pdf", "Reemplazar imagen": "imagenes_pdf", "Guardar imagen": "imagenes_pdf",
@@ -44,7 +45,7 @@ TITLE_TOPICS = {
 TOOL_TOPICS = {
     "select": "seleccionar", "lasso": "seleccionar", "txtsel": "seleccionar", "hand": "seleccionar",
     "measure": "medir", "text": "texto", "textbox": "texto", "comment": "comentarios", "highlight": "resaltar",
-    "line": "dibujo", "arrow": "dibujo", "darrow": "dibujo", "ink": "dibujo", "cross": "rellenar_firmar", "rect": "dibujo", "rrect": "dibujo",
+    "line": "dibujo", "arrow": "dibujo", "darrow": "dibujo", "ink": "dibujo", "cross": "rellenar_firmar", "table": "tabla", "rect": "dibujo", "rrect": "dibujo",
     "circle": "dibujo", "triangle": "dibujo", "arrow_shape": "dibujo", "cloud": "dibujo", "image": "imagen",
     "signature": "firma_manuscrita", "stamp": "sellos", "redact": "tachado", "ocr_region": "ocr", "qrlens": "qr",
     "fill": "rellenar_firmar",

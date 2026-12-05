@@ -7,7 +7,7 @@ from PyQt6.QtCore import QRectF, QPointF
 from PyQt6.QtGui import QFont, QFontMetrics
 from core.constants import CLOSED_SHAPES, HS
 
-KIND_NAMES = {"cross": "Cruz ✗", "line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado", "circle": "Círculo",
+KIND_NAMES = {"table": "Tabla", "cross": "Cruz ✗", "line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado", "circle": "Círculo",
               "triangle": "Triángulo", "text": "Texto", "textbox": "Caja de texto", "highlight": "Resaltado",
               "comment": "Comentario", "arrow": "Flecha", "darrow": "Doble flecha", "arrow_shape": "Figura flecha", "cloud": "Nube de revisión",
               "image": "Imagen", "ink": "Dibujo a mano", "underline": "Subrayado", "strikeout": "Tachado",
@@ -67,6 +67,7 @@ class Ann:
         self.group = kw.get("group", "")                         # objetos agrupados: mismo identificador
         self.locked = bool(kw.get("locked", False))              # bloqueado: no se selecciona ni se mueve
         self.hidden = bool(kw.get("hidden", False))              # oculto: no se ve ni se imprime
+        self.table = copy.deepcopy(kw["table"]) if kw.get("table") else None   # tabla: ver core/table.py
 
     def qfont(self) -> QFont:
         """Fuente en pantalla: `font_size` son puntos PDF, escalados al zoom actual (SCALE)."""
@@ -126,6 +127,7 @@ class Ann:
 
     def rot_zone(self, pt: QPointF) -> bool:
         """Zona de giro: justo por fuera de cada esquina (como los graficadores profesionales)."""
+        if self.kind == "table": return False                      # las tablas no se giran
         p = self._rot(pt, -self.rotation)
         r = self.brect().adjusted(-2, -2, 2, 2)
         if r.contains(p): return False

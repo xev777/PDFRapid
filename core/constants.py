@@ -30,6 +30,7 @@ T_CIRCLE = "circle"
 T_TRI = "triangle"
 T_ARROW_SHAPE = "arrow_shape"
 T_CLOUD = "cloud"
+T_TABLE = "table"
 CLOSED_SHAPES = ("rect", "rrect", "circle", "triangle", "arrow_shape", "cloud")   # admiten «sin borde» (grosor 0)
 T_OCR_REGION = "ocr_region"
 T_IMAGE = "image"

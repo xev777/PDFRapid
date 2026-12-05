@@ -9,7 +9,7 @@ from PyQt6.QtGui import QShortcut, QKeySequence
 from PyQt6.QtCore import pyqtSignal, QSize
 from ui.styles import C, MENU_SS
 from ui.icons import get_icon, get_toggle_icon
-from core.constants import (T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_COMMENT, T_DARROW, T_HAND, T_HL, T_IMAGE, T_INK, T_LASSO, T_LINE, T_MEASURE, T_OCR_REGION, T_QRLENS, T_RECT, T_REDACT, T_RRECT, T_SELECT, T_SIGN, T_STAMP, T_TEXT, T_TEXTBOX, T_TRI, T_TXTSEL, T_FILL, T_CLOUD, CLOSED_SHAPES)
+from core.constants import (T_ARROW, T_ARROW_SHAPE, T_CIRCLE, T_COMMENT, T_DARROW, T_HAND, T_HL, T_IMAGE, T_INK, T_LASSO, T_LINE, T_MEASURE, T_OCR_REGION, T_QRLENS, T_RECT, T_REDACT, T_RRECT, T_SELECT, T_SIGN, T_STAMP, T_TEXT, T_TEXTBOX, T_TRI, T_TXTSEL, T_FILL, T_CLOUD, CLOSED_SHAPES, T_TABLE)
 
 
 class ToolsBar(QToolBar):
@@ -46,10 +46,11 @@ class ToolsBar(QToolBar):
               (T_CIRCLE, "circle", "Círculo", "C"),
               (T_TRI, "triangle", "Triángulo", "G"),
               (T_ARROW_SHAPE, "arrow_shape", "Figura flecha", "F"),
-              (T_CLOUD, "cloud", "Nube de revisión", "Y")]
+              (T_CLOUD, "cloud", "Nube de revisión", "Y"),
+              (T_TABLE, "table", "Tabla", "Z")]
     KEYS = {"v": T_SELECT, "l": T_LASSO, "t": T_TEXT, "x": T_TEXTBOX, "s": T_TXTSEL,
             "m": T_COMMENT, "h": T_HL, "i": T_LINE, "a": T_ARROW, "d": T_DARROW,
-            "r": T_RECT, "u": T_RRECT, "c": T_CIRCLE, "g": T_TRI, "f": T_ARROW_SHAPE, "y": T_CLOUD,
+            "r": T_RECT, "u": T_RRECT, "c": T_CIRCLE, "g": T_TRI, "f": T_ARROW_SHAPE, "y": T_CLOUD, "z": T_TABLE,
             "p": T_IMAGE, "o": T_OCR_REGION, "b": T_INK, "k": T_SIGN, "n": T_HAND, "e": T_REDACT, "q": T_MEASURE, "w": T_QRLENS, "j": T_FILL}   # la Lupa QR tiene su botón en la barra superior
 
     # Estilo por widget: en PyQt6/Fusion/Windows, QToolButton:checked en QSS a veces no
@@ -114,8 +115,8 @@ class ToolsBar(QToolBar):
         self._loading = False
         self.c_stroke.changed.connect(self._stroke_picked)
         self.sp_width.valueChanged.connect(self._width_changed)
-        for sig in (self.c_fill.changed, self.sp_op.valueChanged):
-            sig.connect(self._emit_format)
+        self.c_fill.changed.connect(lambda *_: self._emit_format("fill"))
+        self.sp_op.valueChanged.connect(lambda *_: self._emit_format("opacity"))
         self.set_closed(True)
 
     def set_closed(self, closed: bool):
@@ -137,21 +138,27 @@ class ToolsBar(QToolBar):
         self._stroke = QColor(c)
         if self.sp_width.value() <= 0:                      # elegir un color devuelve el borde
             self.sp_width.blockSignals(True); self.sp_width.setValue(self._last_w or 1.5); self.sp_width.blockSignals(False)
-        self._emit_format()
+        self._emit_format("stroke")
 
     def _width_changed(self, w):
         if w > 0: self._last_w = w
-        self._show_stroke(); self._emit_format()
+        self._show_stroke(); self._emit_format("width")
 
-    def _emit_format(self, *_):
+    def _emit_format(self, what=None):
         if self._loading: return
         f = self.c_fill.color
         self.format_changed.emit({"stroke": QColor(self._stroke), "fill": f if f.alpha() > 0 else None,
-                                  "width": self.sp_width.value(), "opacity": self.sp_op.value() / 100})
+                                  "width": self.sp_width.value(), "opacity": self.sp_op.value() / 100,
+                                  "what": what if isinstance(what, str) else None})
 
     def show_format(self, ann):
         """Muestra el estilo del objeto seleccionado (sin aplicarlo de nuevo)."""
         if ann is None: return
+        if ann.kind == "table" and ann.table:              # tabla: bordes visibles y fondo de la tabla
+            from models.annotation import Ann
+            b = ann.table["borders"]; g = next((g for g in ("outer", "h", "v") if b[g]["width"] > 0), None)
+            ann = Ann("rect", stroke=b[g or "outer"]["color"], fill=ann.table.get("fill"),
+                      stroke_width=b[g]["width"] if g else 0, opacity=ann.opacity)
         self._loading = True
         try:
             self.set_closed(ann.kind in CLOSED_SHAPES)
