@@ -54,9 +54,12 @@ class ToolsBar(QToolBar):
 
     # Estilo por widget: en PyQt6/Fusion/Windows, QToolButton:checked en QSS a veces no
     # pinta el relleno y el botón queda "hueco".
+    _MENU = ('QToolButton[popupMode="1"]{padding-right:15px;}'          # botón con flecha de menú: espacio para la flecha
+             "QToolButton::menu-button{width:13px;border:none;border-left:1px solid rgba(127,127,127,60);}"
+             "QToolButton::menu-arrow{width:7px;height:7px;}")
     _OFF = (f"QToolButton{{background:transparent;border:1px solid transparent;border-radius:4px;padding:3px;}}"
-            f"QToolButton:hover{{background:{C['hover']};border-color:{C['border']};}}")
-    _ON = f"QToolButton{{background:{C['accent']};border:1px solid {C['accent']};border-radius:4px;padding:3px;}}"
+            f"QToolButton:hover{{background:{C['hover']};border-color:{C['border']};}}" + _MENU)
+    _ON = f"QToolButton{{background:{C['accent']};border:1px solid {C['accent']};border-radius:4px;padding:3px;}}" + _MENU
 
     def __init__(self, parent=None):
         super().__init__("Herramientas", parent)

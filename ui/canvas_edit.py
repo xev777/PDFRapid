@@ -52,7 +52,7 @@ class EditMixin:
             elif chosen in arr: arr[chosen]()
             return
         if hit:
-            KIND_NAMES = {"line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado",
+            KIND_NAMES = {"cross": "Cruz ✗", "line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado",
                           "circle": "Círculo", "triangle": "Triángulo", "text": "Texto",
                           "textbox": "Caja de texto", "highlight": "Resaltado", "comment": "Comentario",
                           "arrow": "Flecha →", "darrow": "Flecha ↔", "arrow_shape": "Figura flecha", "cloud": "Nube de revisión", "image": "Imagen",

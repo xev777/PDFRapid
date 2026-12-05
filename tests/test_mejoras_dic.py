@@ -69,3 +69,21 @@ def test_lapiz_transparente_quita_el_borde_solo_en_figuras(qapp):
     assert tb.sp_width.value() > 0
     tb.activate(T_LINE)
     assert not tb.b_noline.isEnabled()
+
+
+def test_cruz_de_formulario_es_un_solo_objeto_y_escala(qapp, tmp_path):
+    from PyQt6.QtCore import QPointF, QRectF
+    from core import ann_store
+    from ui.main_window import MainWindow
+    p = str(tmp_path / "f.pdf"); d = pymupdf.open(); d.new_page(); d.save(p); d.close()
+    w = MainWindow(); w._open_path(p); cv = w._viewer.canvases[0]
+    (x,) = cv._fill_anns(QPointF(100, 100), "cross")
+    assert x.kind == "cross"
+    x.resize(7, 40, 10)                                               # agrandar desde la esquina: sigue siendo una ✗
+    assert x.kind == "cross" and x.x2 - x.x1 > 0
+    big = cv._fill_anns(QPointF(0, 0), "check", QRectF(10, 10, 120, 60))[0]
+    assert big.x2 - big.x1 > 100                                       # arrastrar: ocupa el recuadro
+    pg = pymupdf.open().new_page()
+    annot = ann_store._add_native(pg, {"kind": "cross", "x1": 10, "y1": 10, "x2": 40, "y2": 40, "stroke": "#000000",
+                                       "stroke_width": 2, "opacity": 1.0, "rotation": 0})
+    assert len(annot.vertices) == 2                                    # dos trazos de tinta

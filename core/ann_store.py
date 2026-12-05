@@ -226,6 +226,10 @@ def _add_native(page, a):
     elif k == "redact":                               # pendiente: Acrobat/Foxit lo muestran para aplicarlo
         annot = page.add_redact_annot(r, fill=(0, 0, 0))
         style = False
+    elif k == "cross":                                # ✗: anotación de tinta con dos trazos (la entienden todos los lectores)
+        tl, tr, br, bl = _rotated([r.tl, r.tr, r.br, r.bl], rot, cx, cy)
+        annot = page.add_ink_annot([[tuple(tl), tuple(br)], [tuple(tr), tuple(bl)]])
+        fill = None
     elif k == "ink":
         pts = a.get("points") or []
         if len(pts) < 2:

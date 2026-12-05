@@ -7,7 +7,7 @@ from PyQt6.QtCore import QRectF, QPointF
 from PyQt6.QtGui import QFont, QFontMetrics
 from core.constants import CLOSED_SHAPES, HS
 
-KIND_NAMES = {"line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado", "circle": "Círculo",
+KIND_NAMES = {"cross": "Cruz ✗", "line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado", "circle": "Círculo",
               "triangle": "Triángulo", "text": "Texto", "textbox": "Caja de texto", "highlight": "Resaltado",
               "comment": "Comentario", "arrow": "Flecha", "darrow": "Doble flecha", "arrow_shape": "Figura flecha", "cloud": "Nube de revisión",
               "image": "Imagen", "ink": "Dibujo a mano", "underline": "Subrayado", "strikeout": "Tachado",

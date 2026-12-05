@@ -87,6 +87,9 @@ class DrawMixin:
                         p.drawPixmap(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)).toRect(), pixmap)
                     except Exception:
                         p.fillRect(QRectF(min(x1,x2), min(y1,y2), abs(x2-x1), abs(y2-y1)), QColor(200,200,200))
+            elif a.kind == "cross":                  # ✗ de formulario: las dos diagonales de su caja
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawLine(QPointF(x1, y1), QPointF(x2, y2)); p.drawLine(QPointF(x2, y1), QPointF(x1, y2))
             elif a.kind == "ink" and len(a.points) > 1:
                 path = QPainterPath(QPointF(*a.points[0]))
                 for x, y in a.points[1:]: path.lineTo(x, y)

@@ -3,7 +3,6 @@
 """Rellenar y firmar (como en Acrobat): símbolos de un clic (✓, ✗, punto, línea), fecha e iniciales, para
 completar documentos que no tienen campos. Parte de PageCanvas (ui/canvas.py)."""
 import datetime
-import uuid
 from PyQt6.QtWidgets import QInputDialog
 from core.i18n import T, lang
 from core.settings import AppSettings
@@ -35,35 +34,73 @@ def initials(parent=None) -> str:
 class FillMixin:
     fill_symbol = "check"                   # símbolo elegido en el botón «Rellenar y firmar»
 
-    def _fill_anns(self, pt, sym) -> list:
-        """Objetos del símbolo `sym` centrados en `pt` (tamaño según el tamaño de letra de la barra de formato)."""
+    def _fill_anns(self, pt, sym, box=None, text=None) -> list:
+        """Objetos del símbolo `sym` centrados en `pt` (tamaño según el tamaño de letra de la barra de formato),
+        o ajustados a `box` (QRectF en píxeles) si se arrastró para elegir el tamaño."""
         s = max(6, self.p_fsize) * self.zoom            # lado de la caja en píxeles
+        if box is not None:
+            x0, y0, bw, bh = box.left(), box.top(), max(box.width(), 4), max(box.height(), 4)
+        else:
+            bw = bh = s; x0, y0 = pt.x() - s / 2, pt.y() - s / 2
         color = self.p_fcolor.name()
-        x0, y0 = pt.x() - s / 2, pt.y() - s / 2
-        w = max(1.2, s / 9)
+        w = max(1.2, min(bw, bh) / 9)
         if sym == "check":
-            pts = [[x0 + fx * s, y0 + fy * s] for fx, fy in CHECK]
+            pts = [[x0 + fx * bw, y0 + fy * bh] for fx, fy in CHECK]
             a = Ann("ink", points=pts, stroke=color, stroke_width=w); a.fit_bbox()
             return [a]
-        if sym == "cross":
-            g = uuid.uuid4().hex[:8]                    # dos líneas agrupadas: se mueven juntas
-            return [Ann("line", x1=x0, y1=y0, x2=x0 + s, y2=y0 + s, stroke=color, stroke_width=w, group=g),
-                    Ann("line", x1=x0 + s, y1=y0, x2=x0, y2=y0 + s, stroke=color, stroke_width=w, group=g)]
+        if sym == "cross":                              # un solo objeto: se agranda o achica sin deformarse
+            return [Ann("cross", x1=x0, y1=y0, x2=x0 + bw, y2=y0 + bh, stroke=color, stroke_width=w)]
         if sym == "dot":
-            r = s / 4
-            return [Ann("circle", x1=pt.x() - r, y1=pt.y() - r, x2=pt.x() + r, y2=pt.y() + r, stroke=color, fill=color,
-                        stroke_width=0.5)]
+            if box is None:
+                r = s / 4; return [Ann("circle", x1=pt.x() - r, y1=pt.y() - r, x2=pt.x() + r, y2=pt.y() + r,
+                                       stroke=color, fill=color, stroke_width=0.5)]
+            return [Ann("circle", x1=x0, y1=y0, x2=x0 + bw, y2=y0 + bh, stroke=color, fill=color, stroke_width=0.5)]
         if sym == "line":
-            return [Ann("line", x1=pt.x() - 1.5 * s, y1=pt.y(), x2=pt.x() + 1.5 * s, y2=pt.y(), stroke=color, stroke_width=w)]
-        text = today() if sym == "date" else initials(self.window())
+            if box is None:
+                return [Ann("line", x1=pt.x() - 1.5 * s, y1=pt.y(), x2=pt.x() + 1.5 * s, y2=pt.y(), stroke=color, stroke_width=w)]
+            yb = y0 + bh                                 # línea sobre la que se escribe: abajo del recuadro
+            return [Ann("line", x1=x0, y1=yb, x2=x0 + bw, y2=yb, stroke=color, stroke_width=max(1.0, self.p_width))]
+        if text is None: text = today() if sym == "date" else initials(self.window())
         if not text: return []
+        if box is not None:                             # la letra se ajusta a la altura arrastrada
+            fs = max(5, min(72, bh / self.zoom * 0.75))
+            return [Ann("text", x1=x0, y1=y0, x2=x0 + max(bw, 40), y2=y0 + bh, text=text,
+                        font_name=self.p_fname, font_size=round(fs, 1), text_color=color)]
         return [Ann("text", x1=pt.x(), y1=pt.y() + s / 3, x2=pt.x() + 200, y2=pt.y() + s, text=text,
                     font_name=self.p_fname, font_size=self.p_fsize, text_color=color)]
 
     def _place_fill(self, pt):
-        anns = self._fill_anns(pt, type(self).fill_symbol)
+        sym = type(self).fill_symbol
+        anns = self._fill_anns(pt, sym)
         if not anns: return
         self._snap()
         self.anns.extend(anns)
         self._pick(anns[0])
         self._redraw(); self._commit()
+        txt = anns[0].text if anns[0].kind == "text" else None
+        self._fill_drag = (pt, sym, anns, txt)          # si se arrastra, el símbolo toma el tamaño del recuadro
+
+    def _drag_fill(self, pt) -> bool:
+        """Arrastrar con «Rellenar y firmar»: el símbolo ocupa el recuadro (casillas muy pequeñas o muy grandes)."""
+        d = getattr(self, "_fill_drag", None)
+        if not d: return False
+        p0, sym, old, txt = d
+        if abs(pt.x() - p0.x()) < 6 and abs(pt.y() - p0.y()) < 6: return True
+        from PyQt6.QtCore import QRectF
+        box = QRectF(p0, pt).normalized()
+        if sym == "line": box.setHeight(max(box.height(), 1))
+        new = self._fill_anns(p0, sym, box, txt)
+        if not new: return True
+        for a in old:
+            if a in self.anns: self.anns.remove(a)
+        self.anns.extend(new); self._pick(new[0])
+        self._fill_drag = (p0, sym, new, txt); self._fill_moved = True
+        self._redraw()
+        return True
+
+    def _end_fill_drag(self) -> bool:
+        if getattr(self, "_fill_drag", None) is None: return False
+        self._fill_drag = None
+        if getattr(self, "_fill_moved", False):
+            self._fill_moved = False; self._commit()
+        return True

@@ -30,8 +30,8 @@ def test_simbolos_de_rellenar(win, monkeypatch):
     pt = QPointF(200, 300)
     (chk,) = cv._fill_anns(pt, "check")
     assert chk.kind == "ink" and len(chk.points) == 3
-    a, b = cv._fill_anns(pt, "cross")
-    assert a.kind == b.kind == "line" and a.group and a.group == b.group
+    (x,) = cv._fill_anns(pt, "cross")
+    assert x.kind == "cross"                                           # un solo objeto: escala sin deformarse
     (dot,) = cv._fill_anns(pt, "dot")
     assert dot.kind == "circle" and dot.fill
     from ui import canvas_fill
@@ -43,7 +43,8 @@ def test_simbolos_de_rellenar(win, monkeypatch):
     type(cv).fill_symbol = "cross"
     try:
         n = len(cv.anns); cv._place_fill(pt)
-        assert len(cv.anns) == n + 2
+        assert len(cv.anns) == n + 1
+        cv._end_fill_drag()
         cv.undo(); assert len(cv.anns) == n
     finally:
         type(cv).fill_symbol = "check"

@@ -593,6 +593,8 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
 
     def mouseMoveEvent(self, ev):
         pt = QPointF(ev.position())
+        if ev.buttons() & Qt.MouseButton.LeftButton and self.tool == T_FILL and self._drag_fill(pt):
+            return
         if not ev.buttons():                                   # ayuda emergente sobre un objeto invisible
             inv = any(a.invisible and a.hit(pt) for a in self.anns)
             if inv != getattr(self, "_tip_inv", False):
@@ -681,6 +683,7 @@ class PageCanvas(QLabel, DrawMixin, EditMixin, TextMixin, GuidesMixin, ArrangeMi
             log.exception("mouseMoveEvent")
 
     def mouseReleaseEvent(self, ev):
+        if self._end_fill_drag(): return
         if getattr(self, "_picking", False):
             self._picking = False; self._rb.hide()
             self._finish_pick(QRectF(self._rb.geometry()))

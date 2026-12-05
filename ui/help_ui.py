@@ -44,7 +44,7 @@ TITLE_TOPICS = {
 TOOL_TOPICS = {
     "select": "seleccionar", "lasso": "seleccionar", "txtsel": "seleccionar", "hand": "seleccionar",
     "measure": "medir", "text": "texto", "textbox": "texto", "comment": "comentarios", "highlight": "resaltar",
-    "line": "dibujo", "arrow": "dibujo", "darrow": "dibujo", "ink": "dibujo", "rect": "dibujo", "rrect": "dibujo",
+    "line": "dibujo", "arrow": "dibujo", "darrow": "dibujo", "ink": "dibujo", "cross": "rellenar_firmar", "rect": "dibujo", "rrect": "dibujo",
     "circle": "dibujo", "triangle": "dibujo", "arrow_shape": "dibujo", "cloud": "dibujo", "image": "imagen",
     "signature": "firma_manuscrita", "stamp": "sellos", "redact": "tachado", "ocr_region": "ocr", "qrlens": "qr",
     "fill": "rellenar_firmar",

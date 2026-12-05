@@ -15,7 +15,7 @@ from ui.styles import DIALOG_SS
 
 class PropsDialog(QDialog):
     KIND_NAMES = {
-        "line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado",
+        "cross": "Cruz ✗", "line": "Línea", "rect": "Rectángulo", "rrect": "Rect. redondeado",
         "circle": "Círculo/Elipse", "triangle": "Triángulo", "text": "Texto",
         "textbox": "Caja de texto", "highlight": "Resaltado", "comment": "Comentario",
         "arrow": "Flecha", "darrow": "Flecha doble", "arrow_shape": "Figura flecha", "cloud": "Nube de revisión", "image": "Imagen"
