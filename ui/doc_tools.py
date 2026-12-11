@@ -361,7 +361,7 @@ def export_pdfa(win):
     if not path: return
     if v.path and os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(v.path)):
         QMessageBox.warning(win, T("Guardar como PDF/A"), T("Elige otro nombre: el original no se sobrescribe.")); return
-    pages = {i: cv.anns_to_page() for i, cv in enumerate(v.canvases) if cv.anns}
+    pages = v.pages_anns()
     copy = ann_export(v.doc, pages, v.guides)
 
     def job():
@@ -839,7 +839,9 @@ class CommentsPanel(QWidget):
 
     def _go(self, it):
         page, aid = it.data(Qt.ItemDataRole.UserRole)
-        v = self.viewer; v.jump(page)
+        v = self.viewer
+        if not (v and 0 <= page < len(v.canvases)): self.schedule(); return   # la lista quedó vieja
+        v.jump(page)
         cv = v.canvases[page]
         a = next((x for x in cv.anns if x.id == aid), None)
         if a: cv._setsel(a); cv._redraw()

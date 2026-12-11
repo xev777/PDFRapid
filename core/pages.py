@@ -76,3 +76,51 @@ def combine(docs: list):
     for d in docs:
         out.insert_pdf(d)
     return out
+
+
+IMAGE_EXT = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".jxr", ".pnm", ".pgm", ".ppm")
+
+
+def is_insertable(path: str) -> bool:
+    """¿Se puede soltar en el panel de páginas? (PDF o imagen)."""
+    p = path.lower()
+    return p.endswith(".pdf") or p.endswith(IMAGE_EXT)
+
+
+def image_doc(path: str, size=None):
+    """Una página con la imagen centrada y sin deformar; `size` = (ancho, alto) en puntos (por omisión, A4)."""
+    w, h = size or (595.0, 842.0)
+    with pymupdf.open(path) as img:
+        iw, ih = img[0].rect.width, img[0].rect.height
+    if (iw > ih) != (w > h): w, h = h, w                  # foto apaisada en hoja apaisada
+    out = pymupdf.open()
+    try:
+        pg = out.new_page(width=w, height=h)
+        pg.insert_image(pg.rect, filename=path, keep_proportion=True)
+    except Exception:
+        out.close(); raise
+    return out
+
+
+def insert_doc(doc, src, at: int) -> int:
+    """Inserta todas las páginas de `src` antes de la página `at` (len(doc) = al final). Devuelve cuántas."""
+    at = max(0, min(at, len(doc)))
+    n = len(src)
+    doc.insert_pdf(src, start_at=at if at < len(doc) else -1)
+    return n
+
+
+def moved_order(total: int, pages: list, to: int) -> list:
+    """Nuevo orden al mover `pages` (índices) para que queden juntas antes de la posición `to` (0…total)."""
+    sel = sorted(set(p for p in pages if 0 <= p < total))
+    rest = [i for i in range(total) if i not in sel]
+    k = sum(1 for i in rest if i < to)
+    return rest[:k] + sel + rest[k:]
+
+
+def move_pages(doc, pages: list, to: int) -> list:
+    """Mueve las páginas; devuelve sus nuevos índices (para seleccionarlas)."""
+    order = moved_order(len(doc), pages, to)
+    if order != list(range(len(doc))): doc.select(order)
+    sel = set(pages)
+    return [i for i, p in enumerate(order) if p in sel]

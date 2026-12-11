@@ -25,7 +25,7 @@ CLASS_TOPICS = {
 }
 # ventanas sin clase propia: título (texto original en español) → ficha
 TITLE_TOPICS = {
-    "Insertar tabla": "tabla",
+    "Insertar tabla": "tabla", "Operaciones entre PDFs": "operaciones",
     "Escala de medición": "medir", "Voz y velocidad": "leer_voz",
     "Detectar campos de formulario": "formularios", "Mis iniciales": "rellenar_firmar",
     "Convertir imagen en objeto": "imagenes_pdf", "Reemplazar imagen": "imagenes_pdf", "Guardar imagen": "imagenes_pdf",
@@ -67,13 +67,12 @@ def topic_for(w) -> str:
             v = getattr(w.window(), "_viewer", None)
             return TOOL_TOPICS.get(getattr(v, "tool", ""), "seleccionar")
         if name in CLASS_TOPICS: return CLASS_TOPICS[name]
+        if getattr(w, "help_topic", None): return w.help_topic
         if isinstance(w, QDockWidget) and w.widget() is not None and type(w.widget()).__name__ in CLASS_TOPICS:
             return CLASS_TOPICS[type(w.widget()).__name__]
         if isinstance(w, QDialog):
             return titles.get(w.windowTitle())
         if hasattr(w, "tabs") and hasattr(w, "_viewer"):          # ventana principal sin foco en nada concreto
-            if getattr(w, "_merge_tab", None) is not None and w.tabs.currentWidget() is w._merge_tab:
-                return "operaciones"
             return TOOL_TOPICS.get(getattr(w._viewer, "tool", ""), "inicio") if w._viewer and w._viewer.doc else "inicio"
         w = w.parentWidget()
     return None
@@ -218,7 +217,7 @@ class HelpFilter(QObject):
             add_button(obj)
         elif t == QEvent.Type.KeyPress and ev.key() == Qt.Key.Key_F1 and isinstance(obj, QWidget):
             win = obj.window()
-            if isinstance(win, QDialog) and not isinstance(win, HelpCenter):
+            if (isinstance(win, QDialog) or getattr(win, "help_topic", None)) and not isinstance(win, HelpCenter):
                 if ev.modifiers() == Qt.KeyboardModifier.NoModifier:
                     show_help(topic_for(obj) or topic_for(win) or "inicio", _main_window(win)); return True
         return False

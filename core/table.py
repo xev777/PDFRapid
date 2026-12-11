@@ -199,3 +199,73 @@ def restyle_borders(t, color=None, width=None):
 
 
 def clone(t) -> dict: return copy.deepcopy(t)
+
+
+# ── datos que vienen de un PDF (pueden estar dañados o manipulados) ────────
+MAX_ROWS, MAX_COLS, MAX_TEXT = 200, 50, 5000
+
+
+def _fracs(v, n) -> list:
+    try:
+        f = [float(x) for x in v]
+    except (TypeError, ValueError):
+        f = []
+    if len(f) != n or not all(0 < x < 1e6 for x in f):    # también descarta NaN e infinitos
+        return [1 / n] * n
+    s = sum(f)
+    return [x / s for x in f]
+
+
+def _color(v):
+    return v if isinstance(v, str) and len(v) <= 32 else None
+
+
+def sanitize(t):
+    """Tabla leída de /PdfgmData: límites y tipos seguros para que un PDF manipulado no cuelgue ni rompa la app.
+    Devuelve una tabla válida o None si no se puede aprovechar."""
+    if not isinstance(t, dict): return None
+    try:
+        rows = max(1, min(MAX_ROWS, int(t.get("rows", 1))))
+        cols = max(1, min(MAX_COLS, int(t.get("cols", 1))))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    out = new_table(rows, cols, "simple")
+    out["cw"], out["rh"] = _fracs(t.get("cw"), cols), _fracs(t.get("rh"), rows)
+    for k in ("header", "bands", "hl_outer"):
+        out[k] = bool(t.get(k, out.get(k, False)))
+    for k in ("fill", "header_fill", "band_fill", "color"):
+        if k in t: out[k] = _color(t.get(k))
+    out["font"] = t["font"][:64] if isinstance(t.get("font"), str) else "Arial"
+    try:
+        out["size"] = max(4.0, min(72.0, float(t.get("size", 10))))
+    except (TypeError, ValueError):
+        out["size"] = 10
+    b = t.get("borders") if isinstance(t.get("borders"), dict) else {}
+    for g in ("outer", "h", "v"):
+        d = b.get(g) if isinstance(b.get(g), dict) else {}
+        try:
+            w = float(d.get("width", 0.75))
+            w = w if 0 <= w <= 20 else 0.75
+        except (TypeError, ValueError):
+            w = 0.75
+        out["borders"][g] = {"color": _color(d.get("color")) or "#000000", "width": w}
+    cells = t.get("cells") if isinstance(t.get("cells"), dict) else {}
+    for k, v in list(cells.items())[:rows * cols]:
+        try:
+            r, c = (int(x) for x in str(k).split(","))
+        except ValueError:
+            continue
+        if not (0 <= r < rows and 0 <= c < cols and isinstance(v, dict)): continue
+        d = {}
+        if isinstance(v.get("text"), str): d["text"] = v["text"][:MAX_TEXT]
+        if "fill" in v: d["fill"] = _color(v["fill"])
+        if _color(v.get("color")): d["color"] = v["color"]
+        for f in ("bold", "italic"):
+            if f in v: d[f] = bool(v[f])
+        if v.get("align") in ("left", "center", "right"): d["align"] = v["align"]
+        try:
+            if "size" in v: d["size"] = max(4.0, min(72.0, float(v["size"])))
+        except (TypeError, ValueError):
+            pass
+        if d: out["cells"][key(r, c)] = d
+    return out

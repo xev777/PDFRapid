@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (QMainWindow, QWidget, QSizePolicy, QVBoxLayout, QHB
                              QTabWidget, QDockWidget, QStatusBar, QToolBar,
                              QToolButton, QLabel, QSpinBox, QFileDialog,
                              QMessageBox, QInputDialog, QLineEdit, QTreeWidget, QTreeWidgetItem, QDialog, QComboBox,
-                             QApplication)
+                             QApplication, QSplitter)
 from PyQt6.QtGui import QAction, QShortcut, QKeySequence
 from PyQt6.QtCore import Qt, QSize, QTimer
 from ui.viewer import Viewer
@@ -39,6 +39,7 @@ class MainWindow(QMainWindow):
             self._build_ui()
             self._build_menu()
             self._build_toolbar()
+            self._add_bar_acts()
             self._refresh_doc_ui()          # estado inicial: sin documento
             self._status(T("Listo · Clic derecho sobre objetos para opciones · F1 para ayuda"))
             log.info(f"{APP_NAME} {APP_VERSION} iniciado")
@@ -61,7 +62,14 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(700, self._offer_recovery)
         self.thumbs.rotate_pages.connect(self._rotate_pages_sig)
         self.thumbs.extract_pages.connect(self._extract_pages)
-        mh.addWidget(self.thumbs)
+        self.thumbs.insert_files.connect(self._insert_files)
+        self.thumbs.move_pages.connect(self._move_pages)
+        self.thumbs.insert_request.connect(self._insert_dialog)
+        self.thumbs.size_changed.connect(lambda w: self._settings.set_str("thumb_size", str(w)))
+        self._split = QSplitter(Qt.Orientation.Horizontal); self._split.setChildrenCollapsible(False)
+        self._split.setHandleWidth(4)
+        self._split.addWidget(self.thumbs)
+        mh.addWidget(self._split)
         col = QWidget()
         col_lay = QVBoxLayout(col)
         col_lay.setContentsMargins(0, 0, 0, 0)
@@ -83,7 +91,14 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         midh.addWidget(self.tabs, 1)
         col_lay.addWidget(mid, 1)
-        mh.addWidget(col, 1)
+        self._split.addWidget(col); self._split.setStretchFactor(1, 1)
+        try:
+            self._split.setSizes([int(self._settings.get_str("thumbs_panel_w", "162")), 1000])
+            self.thumbs.set_thumb_width(int(self._settings.get_str("thumb_size", "110")), emit=False)
+        except ValueError:
+            pass
+        self._split.splitterMoved.connect(lambda *_: self._settings.set_str("thumbs_panel_w", str(self.thumbs.width())))
+        self.thumbs.setVisible(self._settings.get_bool("show_thumbs", True))
         # una pestaña por documento; self._viewer es siempre el de la pestaña activa
         self.doc_tabs = QTabWidget()
         self.doc_tabs.setTabsClosable(True); self.doc_tabs.setMovable(True); self.doc_tabs.setDocumentMode(True)
@@ -94,15 +109,9 @@ class MainWindow(QMainWindow):
         self._props.on_select = lambda a: hasattr(self, "toolbox") and self.toolbox.show_format(a)
         self._new_viewer()
         self.tabs.addTab(self.doc_tabs, get_icon("pdf_doc"), T("Visor / Editor PDF"))
+        self.tabs.tabBar().setVisible(False)          # una sola pestaña: Operaciones entre PDFs está en el menú Documento
         self.setAcceptDrops(True)
-        try:
-            from pdfgm_merge import PDFMergeWidget
-            self._merge_tab = PDFMergeWidget()
-            self._merge_tab.status.connect(self._status)
-            self.tabs.addTab(self._merge_tab, get_icon("merge"), T("Operaciones entre PDFs"))
-        except ImportError:
-            log.warning("pdfgm_merge.py no encontrado")
-            self._merge_tab = None
+        self._merge_tab = None                        # ventana de Operaciones entre PDFs (se crea al abrirla)
         self._ocr_panel = OcrPanel()
         dock_ocr = QDockWidget(T("OCR"), self)
         dock_ocr.setWidget(self._ocr_panel)
@@ -144,7 +153,6 @@ class MainWindow(QMainWindow):
         self._sb_info = QLabel()
         self._sb_info.setStyleSheet(f"color:{C['muted']};padding:0 8px;")
         self.statusBar().addPermanentWidget(self._sb_info)
-        self.tabs.currentChanged.connect(self._on_tab)
 
     def _build_menu(self):
         """Menús agrupados por tarea, como Acrobat/Foxit (cada submenú agrupa acciones afines)."""
@@ -224,13 +232,7 @@ class MainWindow(QMainWindow):
         self._act(nm, T("Atrás"), lambda: self._viewer.back(), T("Alt+Left"), "prev")
         self._act(nm, T("Adelante"), lambda: self._viewer.forward(), T("Alt+Right"), "next")
         vm.addSeparator()
-        pm = sub(vm, T("Paneles"), "select_group")
-        self._act(pm, T("Marcadores"), lambda: self._dock_toc.setVisible(not self._dock_toc.isVisible()), T("Ctrl+B"), "range_select")
-        self._act(pm, T("Adjuntos"), lambda: self._dock_att.setVisible(not self._dock_att.isVisible()), icon="duplicate")
-        self._act(pm, T("Comentarios"), lambda: self._dock_comments.setVisible(not self._dock_comments.isVisible()), T("Ctrl+Shift+C"), "comment")
-        self._act(pm, T("Formulario"), lambda: self._dock_form.setVisible(not self._dock_form.isVisible()), icon="textbox")
-        self._act(pm, T("Firmas digitales"), lambda: self._dock_sigs.setVisible(not self._dock_sigs.isVisible()), icon="signature")
-        self._act(pm, T("OCR"), lambda: self._dock_ocr.setVisible(not self._dock_ocr.isVisible()), icon="ocr_panel")
+        self._build_panels_menu(vm)
         self._act(vm, T("Reglas"), self.toggle_rulers, T("Ctrl+R"), "ruler")
         from ui.canvas import PageCanvas
         PageCanvas.load_guide_options()
@@ -278,7 +280,9 @@ class MainWindow(QMainWindow):
         fsm = sub(dm, T("Firmas"), "signature")
         self._act(fsm, T("Firmar con certificado digital…"), lambda: self._lazy("signature_ui", "sign_document"), icon="signature")
         self._act(fsm, T("Ver firmas digitales"), lambda: self._dock_sigs.setVisible(True), icon="lock")
+        self._act(pgm, T("Insertar PDF o imagen…"), lambda: self._insert_dialog(None), icon="pdf_doc")
         dm.addSeparator()
+        self._act(dm, T("Operaciones entre PDFs…"), self.open_merge, icon="merge")
         self._act(dm, T("Comparar con otro PDF…"), self._compare, icon="swap")
         self._act(dm, T("Procesar por lotes…"), lambda: self._lazy("batch_ui", "batch_dialog"), icon="duplicate")
         self._act(dm, T("Comprimir PDF…"), lambda: doc_tools.compress(self), icon="save")
@@ -396,6 +400,145 @@ class MainWindow(QMainWindow):
         tbtn("heart", T("Apoyar el proyecto (donar)"), lambda: self._lazy("donate", "show"))
         self.addToolBarBreak()
         self.addToolBar(self.toolbox)
+
+    def _build_panels_menu(self, vm):
+        """Vista: cada panel y barra con su casilla (marcada = se ve); «Restablecer paneles» al final."""
+        hdr = vm.addAction(T("Paneles y barras")); hdr.setEnabled(False)
+        a = QAction(get_icon("pdf_doc"), T("Páginas (miniaturas)"), self); a.setCheckable(True)
+        a.setShortcut("F4"); a.setChecked(self.thumbs.isVisible() or self._settings.get_bool("show_thumbs", True))
+        a.toggled.connect(self._show_thumbs); vm.addAction(a); self._thumbs_act = a
+        self._panel_acts = {"thumbs": a}
+        for key, dock, label, sc, icon in (("toc", self._dock_toc, T("Marcadores"), T("Ctrl+B"), "range_select"),
+                                           ("att", self._dock_att, T("Adjuntos"), None, "duplicate"),
+                                           ("com", self._dock_comments, T("Comentarios"), T("Ctrl+Shift+C"), "comment"),
+                                           ("form", self._dock_form, T("Formulario"), None, "textbox"),
+                                           ("sigs", self._dock_sigs, T("Firmas digitales"), None, "signature"),
+                                           ("ocr", self._dock_ocr, T("OCR"), None, "ocr_panel")):
+            a = dock.toggleViewAction(); a.setText(label); a.setIcon(get_icon(icon))
+            if sc: a.setShortcut(sc)
+            vm.addAction(a); self._panel_acts[key] = a
+        self._reset_act = self._act(vm, T("Restablecer paneles"), self.reset_panels, icon="undo")
+        self._vm = vm
+        vm.addSeparator()
+
+    def _add_bar_acts(self):
+        """Las barras se crean después del menú: sus casillas van antes de «Restablecer paneles»."""
+        for key, bar, label in (("main_tb", self._main_tb, T("Barra principal")), ("tools", self.toolbox, T("Barra de herramientas"))):
+            a = bar.toggleViewAction(); a.setText(label); self._vm.insertAction(self._reset_act, a); self._panel_acts[key] = a
+
+    def _show_thumbs(self, on):
+        self.thumbs.setVisible(bool(on)); self._settings.set_bool("show_thumbs", bool(on))
+        if hasattr(self, "_thumbs_act") and self._thumbs_act.isChecked() != bool(on):
+            self._thumbs_act.setChecked(bool(on))
+
+    def reset_panels(self):
+        """Vuelve a la vista de fábrica: páginas y barras visibles, paneles laterales cerrados."""
+        self._show_thumbs(True)
+        self._main_tb.setVisible(True); self.toolbox.setVisible(True)
+        for d in (self._dock_toc, self._dock_att, self._dock_comments, self._dock_form, self._dock_sigs, self._dock_ocr):
+            d.setVisible(False)
+        self.thumbs.set_thumb_width(110); self._split.setSizes([162, max(400, self.width() - 162)])
+        self._settings.set_str("thumbs_panel_w", "162")
+        self._status(T("Paneles restablecidos."))
+
+    def open_merge(self):
+        """Documento → Operaciones entre PDFs…: combinar, dividir y pasar páginas entre dos PDF, en su ventana."""
+        if self._merge_tab is None:
+            try:
+                from pdfgm_merge import PDFMergeWidget
+            except ImportError:
+                log.warning("pdfgm_merge.py no encontrado"); return
+            class MergeWindow(PDFMergeWidget):
+                help_topic = "operaciones"                # F1 en esta ventana
+                def closeEvent(self, ev): ev.accept()     # solo se oculta: sus documentos siguen abiertos
+            w = MergeWindow(); w.setParent(self, Qt.WindowType.Window)
+            w.setWindowTitle(T("Operaciones entre PDFs")); w.setWindowIcon(get_icon("merge"))
+            w.status.connect(self._status); w.resize(1100, 720)
+            self._merge_tab = w
+        self._merge_tab.show(); self._merge_tab.raise_(); self._merge_tab.activateWindow()
+
+    # ── insertar y mover páginas (panel de miniaturas) ──
+    def _insert_dialog(self, at=None):
+        """Elegir PDF o imágenes para insertar; `at` None = después de la página actual."""
+        v = self._viewer
+        if not (v and v.doc): return
+        if at is None: at = (self.thumbs.lst.currentRow() + 1) if self.thumbs.lst.currentRow() >= 0 else len(v.doc)
+        from core.pages import IMAGE_EXT
+        pat = " ".join("*" + e for e in (".pdf",) + IMAGE_EXT)
+        paths, _ = QFileDialog.getOpenFileNames(self, T("Insertar PDF o imagen"), self._settings.get_last_dir(),
+                                                f"{T('PDF e imágenes')} ({pat})")
+        if paths: self._insert_files(paths, at)
+
+    def _source_doc(self, path, ref_size):
+        """Documento a insertar: PDF (pide la contraseña si hace falta) o imagen convertida en página."""
+        from core import pages
+        if not path.lower().endswith(".pdf"):
+            return pages.image_doc(path, ref_size)
+        from core.pdf_io import open_pdf
+        pw = None
+        while True:
+            try:
+                return open_pdf(path, pw)
+            except PasswordRequired:
+                msg = T("Contraseña incorrecta. Inténtalo de nuevo:") if pw is not None else \
+                    Tf("«{0}» está protegido. Contraseña:", os.path.basename(path))
+                pw, ok = QInputDialog.getText(self, T("Contraseña"), msg, QLineEdit.EchoMode.Password)
+                if not ok: return None
+
+    def _insert_files(self, paths, at):
+        """Archivos soltados en el panel de páginas: se insertan en la posición `at` (sin documento: se abren)."""
+        v = self._viewer
+        if not (v and v.doc):
+            pdfs = [p for p in paths if p.lower().endswith(".pdf")]
+            for p in pdfs: self._open_path(p)
+            if not pdfs: self._status(T("Abre un PDF primero; luego suelta las imágenes en el panel de páginas para insertarlas."))
+            return
+        if not self._can_assemble(T("El autor de este documento no permite modificarlo, así que no se pueden insertar páginas.")):
+            return
+        from core import pages
+        srcs = []
+        try:
+            for p in paths:
+                ref = v.doc[min(max(at - 1, 0), len(v.doc) - 1)].rect
+                d = self._source_doc(p, (ref.width, ref.height))
+                if d is None: continue
+                srcs.append((p, d))
+            if not srcs: return
+            def ins(doc):
+                pos, total = at, 0
+                for _, d in srcs:
+                    n = pages.insert_doc(doc, d, pos); pos += n; total += n
+                return total
+            total = v.restructure(ins)
+        except Exception as e:
+            log.exception("insertar páginas")
+            QMessageBox.warning(self, T("Insertar páginas"), Tf("No se pudo insertar:\n{0}", e))
+            return
+        finally:
+            for _, d in srcs: d.close()
+        self.thumbs.select_rows(list(range(at, at + (total or 0))))
+        v.jump(at)
+        names = ", ".join(os.path.basename(p) for p, _ in srcs)
+        self._status(Tf("Insertadas {0} página(s) desde {1} (Ctrl+Z para deshacer).", total, names))
+
+    def _can_assemble(self, msg) -> bool:
+        """Insertar o reordenar páginas necesita los permisos de anotar y de armar el documento."""
+        import pymupdf
+        v = self._viewer
+        if v.readonly or not v.allows(pymupdf.PDF_PERM_ASSEMBLE):
+            QMessageBox.information(self, T("Documento protegido"), msg); return False
+        return True
+
+    def _move_pages(self, rows, to):
+        v = self._viewer
+        if not (v and v.doc and rows): return
+        if not self._can_assemble(T("El autor de este documento no permite modificarlo, así que no se pueden mover páginas.")):
+            return
+        from core import pages
+        if pages.moved_order(len(v.doc), rows, to) == list(range(len(v.doc))): return
+        new = v.restructure(lambda doc: pages.move_pages(doc, rows, to))
+        self.thumbs.select_rows(new or []); v.jump((new or [0])[0])
+        self._status(Tf("Movidas {0} página(s) (Ctrl+Z para deshacer).", len(rows)))
 
     def _act(self, menu, text, slot, sc=None, icon=None):
         a = QAction(text, self)
@@ -733,13 +876,6 @@ class MainWindow(QMainWindow):
         html = "".join(f"<tr><td style='padding-right:14px;color:gray'>{T(k)}</td><td>{escape(str(val))}</td></tr>" for k, val in rows)
         QMessageBox.about(self, T("Propiedades del documento"), f"<table>{html}</table>")
 
-    def _on_tab(self, i):
-        """Las barras, miniaturas y búsqueda del visor no aplican en Operaciones entre PDFs."""
-        viewer = i == 0
-        for w in (self._main_tb, self.toolbox, self.thumbs):
-            w.setVisible(viewer)
-        if not viewer: self.search_panel.setVisible(False)
-
     def _restart_prompt(self, msg):
         from PyQt6.QtCore import QProcess
         if QMessageBox.question(self, APP_NAME, msg) == QMessageBox.StandardButton.Yes and self.close():
@@ -839,6 +975,7 @@ class MainWindow(QMainWindow):
         """El visor cambió de objeto Document (p. ej. deshacer edición de texto)."""
         doc = self._viewer.doc
         self.thumbs.load(doc)
+        self._comments.schedule()
         self._form_panel.refresh()
         self._load_toc()
         self._ocr_panel.set_doc(doc, self._viewer.canvases)
@@ -1183,6 +1320,10 @@ class MainWindow(QMainWindow):
             if cv._base is not None: cv._redraw()
         v._mark_dirty(); self._tab_title(v)
         self._status(Tf("Recuperado: {0} (sin guardar)", r["path"]))
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if hasattr(self, "thumbs"): self.thumbs.setMaximumWidth(max(160, int(self.width() * 0.4)))
 
     def closeEvent(self, ev):
         try:

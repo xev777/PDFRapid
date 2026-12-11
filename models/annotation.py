@@ -67,7 +67,10 @@ class Ann:
         self.group = kw.get("group", "")                         # objetos agrupados: mismo identificador
         self.locked = bool(kw.get("locked", False))              # bloqueado: no se selecciona ni se mueve
         self.hidden = bool(kw.get("hidden", False))              # oculto: no se ve ni se imprime
-        self.table = copy.deepcopy(kw["table"]) if kw.get("table") else None   # tabla: ver core/table.py
+        self.table = None                                        # tabla: ver core/table.py
+        if kind == "table":                                      # puede venir de un PDF ajeno: se valida
+            from core.table import sanitize, new_table
+            self.table = sanitize(copy.deepcopy(kw.get("table"))) or new_table(1, 1, "simple")
 
     def qfont(self) -> QFont:
         """Fuente en pantalla: `font_size` son puntos PDF, escalados al zoom actual (SCALE)."""

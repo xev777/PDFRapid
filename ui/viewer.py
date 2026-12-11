@@ -194,7 +194,9 @@ class Viewer(QWidget):
 
     def allows(self, perm) -> bool:
         """Permiso del documento (pymupdf.PDF_PERM_*): imprimir, copiar, anotar, modificar."""
-        return bool(self.doc and self.doc.permissions & perm)
+        if not self.doc: return False
+        # los efectivos al abrir: al rehacer el documento desde memoria sale descifrado y sin restricciones
+        return bool(getattr(self, "_perms", self.doc.permissions) & perm)
 
     @property
     def readonly(self) -> bool:
@@ -203,6 +205,8 @@ class Viewer(QWidget):
     def load(self, path, password=None):
         self.doc = open_pdf(path, password)
         self.crypt = self.doc.pdfgm_crypt     # se conserva aunque el documento se reemplace (deshacer)
+        self._perms = self.doc.permissions    # efectivos (propietario = todo); se conservan al rehacer el documento
+        self._restructured = False
         self.path = path
         stored = ann_store.extract(self.doc)
         self._undo.clear(); self._redo.clear()
@@ -290,9 +294,9 @@ class Viewer(QWidget):
         self._redo.clear()
         if len(self._undo) > 100: self._undo.pop(0)
         # las copias completas del PDF pesan: si superan el límite se recorta lo más antiguo
-        docs = lambda: [e for e in self._undo if e[0] == "doc"]
+        docs = lambda: [e for e in self._undo if e[0] in ("doc", "struct")]
         while len(docs()) > 1 and sum(len(e[1]) for e in docs()) > self.MAX_DOC_UNDO_BYTES:
-            i = next(i for i, e in enumerate(self._undo) if e[0] == "doc")
+            i = next(i for i, e in enumerate(self._undo) if e[0] in ("doc", "struct"))
             del self._undo[:i + 1]
 
     def merge_undo(self, n: int):
@@ -322,6 +326,11 @@ class Viewer(QWidget):
             subs = entry[1] if forward else entry[1][::-1]
             out = [self._apply(e, forward) for e in subs]
             return ("multi", out if forward else out[::-1])
+        if kind == "struct":                  # cambió la cantidad u orden de páginas: foto completa
+            current = self._snapshot()
+            self._load_bytes(entry[1])
+            self._only_struct()
+            return ("struct", current)
         if kind == "rot":
             _, pages, deg = entry
             self._rotate(pages, deg if forward else -deg)
@@ -381,6 +390,57 @@ class Viewer(QWidget):
         self._rotate(pages, deg)
         self._push(("rot", list(pages), deg))
         self.dirty = True
+
+    def pages_anns(self) -> dict:
+        """{página: objetos de PDFRapid en coordenadas de página} de las páginas que tienen alguno."""
+        return {i: cv.anns_to_page() for i, cv in enumerate(self.canvases) if cv.anns}
+
+    def _snapshot(self) -> bytes:
+        """El documento con los objetos y guías de PDFRapid dentro (para rehacer el visor desde cero)."""
+        pages = self.pages_anns()
+        out = ann_store.export(self.doc, pages, self.guides)
+        try:
+            return out.tobytes()
+        finally:
+            out.close()
+
+    def _load_bytes(self, data: bytes):
+        """Vuelve a armar el visor con otro documento (otra cantidad u orden de páginas)."""
+        old = self.doc
+        self.doc = pymupdf.open(stream=data, filetype="pdf")
+        stored = ann_store.extract(self.doc)
+        self.guides = ann_store.read_guides(self.doc)
+        self._build()
+        for pno, dicts in stored.items():
+            if pno < len(self.canvases): self.canvases[pno].anns_from_page(dicts)
+        if old is not None: old.close()
+        self._back.clear(); self._fwd.clear()          # los saltos guardados apuntan a páginas que cambiaron
+        self._restructured = True
+        self.count_changed.emit(len(self.doc))
+        self.doc_replaced.emit()
+
+    def _only_struct(self):
+        """Tras rehacer el visor, las entradas que apuntan a las páginas viejas ya no sirven
+        (las fotos completas sí: cada una restaura todo)."""
+        self._undo[:] = [e for e in self._undo if e[0] == "struct"]
+        self._redo[:] = [e for e in self._redo if e[0] == "struct"]
+
+    def restructure(self, fn):
+        """Insertar o reordenar páginas con `fn(doc)` sobre una copia con los objetos dentro.
+        Se puede deshacer (Ctrl+Z) como un solo paso. Devuelve lo que devuelva `fn`."""
+        if not self.doc: return None
+        before = self._snapshot()
+        work = pymupdf.open(stream=before, filetype="pdf")
+        try:
+            result = fn(work)
+            data = work.tobytes()
+        finally:
+            work.close()
+        self._load_bytes(data)
+        self._only_struct()
+        self._mark_dirty()
+        self._push(("struct", before))
+        return result
 
     def _replace_doc(self, data: bytes):
         """Sustituye el documento por otra versión (mismas páginas)."""
@@ -589,7 +649,7 @@ class Viewer(QWidget):
 
     def save(self, path):
         if not self.doc: return
-        pages = {i: cv.anns_to_page() for i, cv in enumerate(self.canvases) if cv.anns}
+        pages = self.pages_anns()
         out = ann_store.export(self.doc, pages, self.guides)
         try:
             save_pdf(out, path, self.crypt)
@@ -598,13 +658,14 @@ class Viewer(QWidget):
         self.path = path
         self.dirty = False
         self._doc_rev = self._saved_rev = 0
+        self._restructured = False
         recovery.remove(self.uid)
 
     def extract_to(self, indices, path):
         """Guarda solo las páginas `indices` (en orden), con los objetos de PDFRapid, en `path`."""
         from core.pages import extract
         if not self.doc or not indices: return
-        pages = {i: cv.anns_to_page() for i, cv in enumerate(self.canvases) if cv.anns}
+        pages = self.pages_anns()
         full = ann_store.export(self.doc, pages, self.guides)
         try:
             part = extract(full, sorted(set(indices)))
@@ -618,8 +679,10 @@ class Viewer(QWidget):
     def autosave(self):
         """Copia de seguridad de los cambios sin guardar (ver core.recovery)."""
         if not (self.doc and self.dirty): return
+        if self.crypt and getattr(self, "_restructured", False):
+            return                  # cifrado: no se copia el PDF sin cifrar, y los objetos solos irían a páginas equivocadas
         try:
-            pages = {i: cv.anns_to_page() for i, cv in enumerate(self.canvases) if cv.anns}
+            pages = self.pages_anns()
             data = None
             if self._doc_rev and self._doc_rev != self._saved_rev and not self.crypt:
                 data = self.doc.tobytes()
@@ -665,5 +728,5 @@ class Viewer(QWidget):
 
     def export_copy(self):
         """Copia del documento con las anotaciones de Pdfgm incluidas."""
-        pages = {i: cv.anns_to_page() for i, cv in enumerate(self.canvases) if cv.anns}
+        pages = self.pages_anns()
         return ann_store.export(self.doc, pages)

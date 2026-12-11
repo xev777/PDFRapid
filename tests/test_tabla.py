@@ -70,3 +70,15 @@ def test_tabla_en_el_lienzo_celdas_formato_y_guardado(qapp, tmp_path):
     t2 = [x for x in w2._viewer.canvases[0].anns if x.kind == "table"]
     assert len(t2) == 1 and tb.cell(t2[0].table, 1, 0)["text"] == "Nombre"   # sigue siendo editable al reabrir
     assert len(w2._viewer.canvases[0].anns) == 1                       # las partes no se duplican
+
+
+def test_tabla_manipulada_en_el_pdf_no_cuelga():
+    from models.annotation import Ann
+    a = Ann("table", x1=0, y1=0, x2=100, y2=50,
+            table={"rows": 100000, "cols": 100000, "cw": [1], "rh": [float("nan")], "size": "x",
+                   "borders": {"h": "roto"}, "cells": {"a,b": {"text": 1}, "1,1": {"text": "ok", "size": 999}}})
+    t = a.table
+    assert t["rows"] == tb.MAX_ROWS and t["cols"] == tb.MAX_COLS
+    assert abs(sum(t["cw"]) - 1) < 1e-9 and abs(sum(t["rh"]) - 1) < 1e-9
+    assert tb.cell(t, 1, 1) == {"text": "ok", "size": 72.0} and t["borders"]["h"]["width"] == 0.75
+    assert Ann("table", table="basura").table["rows"] == 1                   # irrecuperable: tabla vacía de 1 × 1
