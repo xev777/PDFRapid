@@ -1277,7 +1277,5 @@
  "Insertadas {0} página(s) desde {1} (Ctrl+Z para deshacer).": "Inserted {0} page(s) from {1} (Ctrl+Z to undo).",
  "Movidas {0} página(s) (Ctrl+Z para deshacer).": "Moved {0} page(s) (Ctrl+Z to undo).",
  "Abre un PDF primero; luego suelta las imágenes en el panel de páginas para insertarlas.": "Open a PDF first; then drop the images on the pages panel to insert them.",
- "Insertar antes de la página {0}": "Insert before page {0}",
- "Insertar después de la página {0}": "Insert after page {0}",
- "Abrir en una pestaña nueva": "Open in a new tab"
+ "Para insertar imágenes, suéltalas en el panel de Páginas (a la izquierda).": "To insert images, drop them on the Pages panel (on the left)."
 }

@@ -97,14 +97,8 @@ def test_casos_limite_y_permisos(qapp, tmp_path):
     v.dirty = True; v.autosave()                                           # cifrado y reordenado: no deja copia
 
 
-def test_soltar_sobre_la_pagina(qapp, tmp_path):
+def test_soltar_en_el_panel_recibe_y_fuera_abre(qapp, tmp_path):
     from ui.main_window import MainWindow
-    a = _pdf(tmp_path / "a.pdf", 3, "A"); b = _pdf(tmp_path / "b.pdf", 1, "B")
-    w = MainWindow(); w._open_path(a); v = w._viewer
+    w = MainWindow(); w._open_path(_pdf(tmp_path / "a.pdf", 2, "A"))
     assert w.thumbs.lst.viewport().acceptDrops()                    # la lista recibe lo soltado (no pasa a la ventana)
-    w._drop_menu([b], 1, None, choice="before")
-    assert _texts(v.doc) == ["A1", "B1", "A2", "A3"]
-    w._drop_menu([b], 3, None, choice="after")
-    assert _texts(v.doc) == ["A1", "B1", "A2", "A3", "B1"]
-    w._drop_menu([b], 0, None, choice="open")
-    assert w.doc_tabs.count() == 2
+    assert not hasattr(w, "_drop_menu")
