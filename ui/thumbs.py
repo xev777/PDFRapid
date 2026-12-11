@@ -19,7 +19,7 @@ RATIO = 1.3                     # alto/ancho de la caja de cada miniatura
 MIN_W, DEF_W = 60, 110          # ancho de la miniatura: mínimo y por omisión
 
 
-def _files(mime) -> list:
+def dropped_files(mime) -> list:
     out = [u.toLocalFile() for u in mime.urls() if u.isLocalFile() and not u.host()] if mime.hasUrls() else []
     return [p for p in out if is_insertable(p) and not p.startswith(("//", "\\\\"))]   # sin rutas de red (UNC)
 
@@ -34,7 +34,7 @@ class ThumbList(QListWidget):
     def __init__(self):
         super().__init__()
         self._drop = None
-        self.setAcceptDrops(True); self.setDragEnabled(True)
+        self.setAcceptDrops(True); self.viewport().setAcceptDrops(True); self.setDragEnabled(True)   # el área de la lista también
         self.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
         self.setDropIndicatorShown(False)
 
@@ -57,7 +57,7 @@ class ThumbList(QListWidget):
         return i if before else i + 1
 
     def _ok(self, ev) -> bool:
-        return ev.source() is self or bool(_files(ev.mimeData()))
+        return ev.source() is self or bool(dropped_files(ev.mimeData()))
 
     def dragEnterEvent(self, ev):
         if self._ok(ev): ev.setDropAction(Qt.DropAction.CopyAction); ev.accept()
@@ -80,7 +80,7 @@ class ThumbList(QListWidget):
             rows = sorted(self.row(x) for x in self.selectedItems())
             if rows: QTimer.singleShot(0, lambda: self.pages_moved.emit(rows, at))
         else:
-            files = _files(ev.mimeData())
+            files = dropped_files(ev.mimeData())
             if files: QTimer.singleShot(0, lambda: self.files_dropped.emit(files, at))   # sin bloquear el arrastre
 
     def wheelEvent(self, ev):
@@ -129,6 +129,7 @@ class Thumbs(QWidget):
         self.lst.setWrapping(True)                              # panel ancho: varias columnas
         self.lst.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.lst.setMovement(QListWidget.Movement.Static)
+        self.lst.setAcceptDrops(True); self.lst.viewport().setAcceptDrops(True)   # setMovement(Static) los apaga
         self.lst.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.lst.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.lst.itemClicked.connect(lambda it: self.clicked.emit(self.lst.row(it)))

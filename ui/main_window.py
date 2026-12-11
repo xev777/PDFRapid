@@ -1211,13 +1211,50 @@ class MainWindow(QMainWindow):
         v.close()
         v.deleteLater()
 
+    def _drop_ok(self, ev) -> bool:
+        from ui.thumbs import dropped_files
+        files = dropped_files(ev.mimeData())
+        return any(f.lower().endswith(".pdf") for f in files) or bool(files and self._viewer and self._viewer.doc)
+
     def dragEnterEvent(self, ev):
-        if ev.mimeData().hasUrls() and any(u.toLocalFile().lower().endswith(".pdf") for u in ev.mimeData().urls()):
-            ev.acceptProposedAction()
+        if self._drop_ok(ev): ev.acceptProposedAction()
+
+    def dragMoveEvent(self, ev):
+        if self._drop_ok(ev): ev.acceptProposedAction()
+        else: ev.ignore()
 
     def dropEvent(self, ev):
-        for u in ev.mimeData().urls():
-            if u.toLocalFile().lower().endswith(".pdf"): self._open_path(u.toLocalFile())
+        """Soltar sobre una página del documento: menú para insertar antes o después, o abrir en otra pestaña.
+        En otra parte de la ventana: los PDF se abren en pestañas nuevas."""
+        from ui.thumbs import dropped_files
+        files = dropped_files(ev.mimeData())
+        if not files: return
+        v = self._viewer
+        gpos = self.mapToGlobal(ev.position().toPoint())
+        cv = v.canvas_at(gpos) if v and v.doc else None
+        ev.acceptProposedAction()
+        if cv is None:
+            QTimer.singleShot(0, lambda: self._insert_files(files, len(v.doc)) if v and v.doc and
+                              not any(f.lower().endswith(".pdf") for f in files) else
+                              [self._open_path(f) for f in files if f.lower().endswith(".pdf")])
+            return
+        QTimer.singleShot(0, lambda: self._drop_menu(files, cv.page_num, gpos))   # sin bloquear el arrastre
+
+    def _drop_menu(self, files, page, gpos, choice=None):
+        """¿Qué hacer con lo soltado sobre la página `page`? `choice` (before/after/open) evita el menú (pruebas)."""
+        pdfs = [f for f in files if f.lower().endswith(".pdf")]
+        if choice is None:
+            from PyQt6.QtWidgets import QMenu
+            m = QMenu(self); m.setStyleSheet(MENU_SS)
+            acts = {m.addAction(get_icon("pdf_doc"), Tf("Insertar antes de la página {0}", page + 1)): "before",
+                    m.addAction(get_icon("pdf_doc"), Tf("Insertar después de la página {0}", page + 1)): "after"}
+            if pdfs: acts[m.addAction(get_icon("open"), T("Abrir en una pestaña nueva"))] = "open"
+            m.addSeparator(); m.addAction(T("Cancelar"))
+            choice = acts.get(m.exec(gpos))
+        if choice == "before": self._insert_files(files, page)
+        elif choice == "after": self._insert_files(files, page + 1)
+        elif choice == "open":
+            for f in pdfs: self._open_path(f)
 
     def print_pdf(self):
         if not (self._viewer and self._viewer.doc):
