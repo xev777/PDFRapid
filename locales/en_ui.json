@@ -1277,5 +1277,20 @@
  "Insertadas {0} página(s) desde {1} (Ctrl+Z para deshacer).": "Inserted {0} page(s) from {1} (Ctrl+Z to undo).",
  "Movidas {0} página(s) (Ctrl+Z para deshacer).": "Moved {0} page(s) (Ctrl+Z to undo).",
  "Abre un PDF primero; luego suelta las imágenes en el panel de páginas para insertarlas.": "Open a PDF first; then drop the images on the pages panel to insert them.",
- "Para insertar imágenes, suéltalas en el panel de Páginas (a la izquierda).": "To insert images, drop them on the Pages panel (on the left)."
+ "Para insertar imágenes, suéltalas en el panel de Páginas (a la izquierda).": "To insert images, drop them on the Pages panel (on the left).",
+ "Escribe el zoom en % (10-400) y pulsa Enter": "Type the zoom in % (10-400) and press Enter",
+ "Firmar varios documentos (multifirma)": "Sign several documents (batch signing)",
+ "Firmar varios documentos (multifirma)…": "Sign several documents (batch signing)…",
+ "Multifirma": "Batch signing",
+ "Última página": "Last page",
+ "Primera página": "First page",
+ "Guardar firmados en:": "Save signed files in:",
+ "por defecto: subcarpeta «Firmados» dentro de la carpeta elegida": "default: «Signed» subfolder inside the chosen folder",
+ "Firmados": "Signed",
+ "La contraseña o el PIN se piden una sola vez y solo se usan durante este lote: no se guardan y se olvidan al terminar. Antes de firmar verás cuántos documentos se van a firmar.": "The password or PIN is asked only once and used only during this batch: it is never stored and is forgotten when it ends. Before signing you will see how many documents will be signed.",
+ "Se van a firmar {0} documentos de:\n{1}\n\nLas copias firmadas se guardan en:\n{2}\n\n¿Continuar?": "{0} documents will be signed from:\n{1}\n\nThe signed copies are saved in:\n{2}\n\nContinue?",
+ "Firmando {0} de {1}: {2}": "Signing {0} of {1}: {2}",
+ "No se pudo usar el certificado:\n{0}": "Could not use the certificate:\n{0}",
+ "Multifirma: {0} de {1} documentos firmados en {2}": "Batch signing: {0} of {1} documents signed in {2}",
+ "el autor no permite firmarlo": "the author does not allow signing it"
 }

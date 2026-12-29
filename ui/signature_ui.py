@@ -271,6 +271,116 @@ def _finish_sign(win, dlg, page, box, scale=None):
     win._status(Tf("Documento firmado por {0}: {1}", name, out))
 
 
+# ── multifirma: todos los PDF de una carpeta con una sola contraseña o PIN ─────────
+class BatchSignDialog(SignDialog):
+    """El diálogo de firma más la carpeta de origen y la de salida. Sin «elegir con el ratón»: la firma va en una
+    esquina de la primera o la última página de cada documento."""
+    def __init__(self, parent, folder=""):
+        super().__init__(parent, 1)
+        self.setWindowTitle(T("Firmar varios documentos (multifirma)"))
+        form = self._form
+        i = self.cb_pos.findData("pick")
+        if i >= 0: self.cb_pos.removeItem(i)
+        if self.cb_pos.currentIndex() < 0: self.cb_pos.setCurrentIndex(0)
+        form.setRowVisible(self.sp_page, False)
+        self.cb_page = QComboBox(); self.cb_page.addItem(T("Última página"), "last"); self.cb_page.addItem(T("Primera página"), "first")
+        self.cb_page.setCurrentIndex(max(self.cb_page.findData(qsettings("PDFManager").value("sign/batch_page", "last")), 0))
+        form.insertRow(form.getWidgetPosition(self.cb_pos)[0] + 1, T("Página:"), self.cb_page)
+        self.cb_vis.toggled.connect(self.cb_page.setEnabled)
+        self.ed_in = QLineEdit(folder); b_in = QPushButton(T("Elegir…")); b_in.clicked.connect(lambda: self._pick_dir(self.ed_in))
+        r_in = QHBoxLayout(); r_in.addWidget(self.ed_in, 1); r_in.addWidget(b_in)
+        self.cb_sub = QCheckBox(T("Incluir subcarpetas"))
+        self.ed_out = QLineEdit(); b_out = QPushButton(T("Elegir…")); b_out.clicked.connect(lambda: self._pick_dir(self.ed_out))
+        self.ed_out.setPlaceholderText(T("por defecto: subcarpeta «Firmados» dentro de la carpeta elegida"))
+        r_out = QHBoxLayout(); r_out.addWidget(self.ed_out, 1); r_out.addWidget(b_out)
+        form.insertRow(0, T("Carpeta con los PDF:"), r_in); form.insertRow(1, "", self.cb_sub)
+        form.insertRow(2, T("Guardar firmados en:"), r_out)
+        note = QLabel(T("La contraseña o el PIN se piden una sola vez y solo se usan durante este lote: no se guardan "
+                        "y se olvidan al terminar. Antes de firmar verás cuántos documentos se van a firmar."))
+        note.setWordWrap(True); note.setObjectName("muted"); form.insertRow(form.rowCount() - 1, note)
+        self.ed_in.setFocus()
+
+    def _pick_dir(self, ed):
+        d = QFileDialog.getExistingDirectory(self, T("Elegir carpeta"), ed.text() or self.ed_in.text())
+        if d: ed.setText(os.path.normpath(d))
+
+    def folder(self): return self.ed_in.text().strip()
+
+    def out_dir(self): return self.ed_out.text().strip() or os.path.join(self.folder(), T("Firmados"))
+
+    def options(self) -> dict:
+        return {"page": self.cb_page.currentData(), "pos": self.cb_pos.currentData(), "visible": self.cb_vis.isChecked(),
+                "reason": self.ed_reason.text(), "location": self.ed_loc.text(), "style": self.cb_style.currentData(),
+                "qr_url": self.ed_url.text().strip(), "scale": self.cb_size.currentData(),
+                "tsa_url": self.ed_tsa.text().strip() if self.cb_tsa.isChecked() else "", "ltv": self.cb_ltv.isChecked()}
+
+    def accept(self):
+        if not os.path.isdir(self.folder()):
+            QMessageBox.warning(self, T("Multifirma"), T("Elige una carpeta que exista.")); return
+        qsettings("PDFManager").setValue("sign/batch_page", self.cb_page.currentData())
+        super().accept()
+
+
+def batch_files(folder, out_dir, recursive):
+    """PDF de la carpeta sin los de la carpeta de salida ni los ya firmados por un lote anterior."""
+    from core import batch
+    out_abs = os.path.abspath(out_dir)
+    return [f for f in batch.find_pdfs(folder, recursive)
+            if not os.path.abspath(f).startswith(out_abs + os.sep) and not f.lower().endswith("_firmado.pdf")]
+
+
+def batch_sign(win):
+    from PyQt6.QtCore import QThread, pyqtSignal, QEventLoop
+    from PyQt6.QtWidgets import QProgressDialog
+    from ui.batch_ui import show_report
+    v = win._viewer
+    dlg = BatchSignDialog(win, os.path.dirname(v.path) if v and v.path else "")
+    if dlg.exec() != QDialog.DialogCode.Accepted:
+        dlg.ed_pw.clear(); return
+    folder, out_dir = dlg.folder(), dlg.out_dir()
+    files = batch_files(folder, out_dir, dlg.cb_sub.isChecked())
+    if not files:
+        dlg.ed_pw.clear()
+        QMessageBox.information(win, T("Multifirma"), T("No hay archivos PDF en esa carpeta.")); return
+    if QMessageBox.question(win, T("Multifirma"), Tf("Se van a firmar {0} documentos de:\n{1}\n\nLas copias firmadas se "
+                            "guardan en:\n{2}\n\n¿Continuar?", len(files), folder, out_dir)) != QMessageBox.StandardButton.Yes:
+        dlg.ed_pw.clear(); return
+    opts = dlg.options()
+
+    class _Run(QThread):
+        step = pyqtSignal(int, str)
+
+        def __init__(self):
+            super().__init__(); self.results, self.error, self.stop = [], None, False
+
+        def run(self):
+            try:
+                signer, sess = dlg.make_signer()          # la clave se abre UNA vez para todo el lote
+            except Exception as e:
+                self.error = e; return
+            try:
+                self.results = signing.sign_batch(files, folder, out_dir, signer, opts,
+                                                  progress=lambda i, src: self.step.emit(i, os.path.basename(src)),
+                                                  cancelled=lambda: self.stop)
+            finally:
+                if sess is not None: sess.close()
+                del signer
+
+    job = _Run()
+    prog = QProgressDialog(T("Preparando…"), T("Cancelar"), 0, len(files), win)
+    prog.setWindowTitle(T("Multifirma")); prog.setMinimumDuration(0)
+    job.step.connect(lambda i, name: (prog.setValue(i), prog.setLabelText(Tf("Firmando {0} de {1}: {2}", i + 1, len(files), name))))
+    prog.canceled.connect(lambda: setattr(job, "stop", True))
+    loop = QEventLoop(); job.finished.connect(loop.quit); job.start(); loop.exec()
+    prog.close()
+    dlg.ed_pw.clear()                                     # olvidar la contraseña o el PIN
+    if job.error:
+        QMessageBox.critical(win, T("Multifirma"), Tf("No se pudo usar el certificado:\n{0}", job.error)); return
+    show_report(win, job.results, out_dir, len(files), T("Multifirma"))
+    ok = sum(1 for r in job.results if not r[2])
+    win._status(Tf("Multifirma: {0} de {1} documentos firmados en {2}", ok, len(files), out_dir))
+
+
 class SignaturesPanel(QWidget):
     """Firmas digitales del documento abierto y su estado."""
     def __init__(self, parent=None):

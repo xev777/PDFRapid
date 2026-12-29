@@ -137,13 +137,13 @@ def batch_dialog(win):
     show_report(win, job.results, out_dir, len(files))
 
 
-def show_report(win, results, out_dir, total):
+def show_report(win, results, out_dir, total, title=None):
     ok = [r for r in results if not r[2]]
     bad = [r for r in results if r[2]]
     lines = [Tf("Procesados: {0} de {1}. Con errores: {2}.", len(ok), total, len(bad))]
     if len(results) < total: lines.append(T("Cancelado antes de terminar."))
     lines += [f"✗ {os.path.basename(src)}: {T(err)}" for src, _, err, _ in bad]
-    dlg = QDialog(win); dlg.setWindowTitle(T("Procesar por lotes")); dlg.setMinimumSize(520, 300)
+    dlg = QDialog(win); dlg.setWindowTitle(title or T("Procesar por lotes")); dlg.setMinimumSize(520, 300)
     lay = QVBoxLayout(dlg)
     txt = QPlainTextEdit("\n".join(lines)); txt.setReadOnly(True); lay.addWidget(txt, 1)
     row = QHBoxLayout()

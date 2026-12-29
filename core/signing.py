@@ -292,6 +292,57 @@ def sign_pdf(src, out, p12_path, password, page_no=None, pos="br", visible=True,
     return signer_name(signer)
 
 
+def batch_out_path(src, folder, out_dir):
+    """Ruta del PDF firmado: misma estructura de subcarpetas dentro de `out_dir`, con «_firmado» al final."""
+    rel = os.path.relpath(src, folder)
+    return os.path.splitext(os.path.join(out_dir, rel))[0] + "_firmado.pdf"
+
+
+def sign_batch(files, folder, out_dir, signer, opts, progress=None, cancelled=lambda: False):
+    """Multifirma: firma cada PDF de `files` con un firmante YA ABIERTO (la contraseña o el PIN se piden una sola vez
+    fuera de aquí y no pasan por esta función). Los originales no se tocan; un error en un archivo no detiene el resto.
+    `opts`: page ("last"/"first"), pos, visible, reason, location, style, qr_url, scale, tsa_url, ltv.
+    Devuelve [(src, dst, error o None, firmante)] y añade cada resultado a «registro_firmas.csv» en `out_dir`."""
+    import csv
+    results = []
+    os.makedirs(out_dir, exist_ok=True)
+    for i, src in enumerate(files):
+        if cancelled(): break
+        if progress: progress(i, src)
+        dst = batch_out_path(src, folder, out_dir)
+        try:
+            doc = pymupdf.open(src)
+            try:
+                if doc.needs_pass: raise ValueError(T("protegido con contraseña"))
+                if not doc.permissions & pymupdf.PDF_PERM_ANNOTATE:
+                    raise ValueError(T("el autor no permite firmarlo"))
+                n = len(doc)
+            finally:
+                doc.close()
+            os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
+            name = sign_pdf(src, dst, None, None, 0 if opts.get("page") == "first" or n == 1 else None,
+                            opts.get("pos", "br"), opts.get("visible", True), opts.get("reason", ""),
+                            opts.get("location", ""), style=opts.get("style", "text"), qr_url=opts.get("qr_url", ""),
+                            signer=signer, tsa_url=opts.get("tsa_url", ""), scale=opts.get("scale", 1.0),
+                            ltv=opts.get("ltv", False))
+            results.append((src, dst, None, name))
+        except Exception as e:
+            results.append((src, None, str(e) or type(e).__name__, ""))
+    try:                                   # registro de auditoría: qué se firmó, cuándo y con qué certificado
+        log_path = os.path.join(out_dir, "registro_firmas.csv")
+        new = not os.path.exists(log_path)
+        who = signer_name(signer)
+        with open(log_path, "a", newline="", encoding="utf-8-sig") as f:
+            wr = csv.writer(f, delimiter=";")
+            if new: wr.writerow(["fecha", "archivo", "firmado", "resultado", "certificado"])
+            now = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
+            for src, dst, err, _ in results:
+                wr.writerow([now, src, dst or "", err or "OK", who])
+    except OSError:
+        pass
+    return results
+
+
 def make_validation_context(signer):
     """Contexto para reunir los datos de la firma LTV: descarga (con internet) los certificados intermedios que falten
     y las respuestas OCSP o CRL. Raíces de confianza: las de Windows/del sistema más la raíz que trae el propio

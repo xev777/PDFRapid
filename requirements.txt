@@ -1,7 +1,7 @@
 # Pdfgm - dependencias base (Python 3.12+)
 # pip install -r requirements.txt
 pymupdf>=1.24.0
-pypdf>=6.21.4   # versiones anteriores con fallos conocidos (pip-audit)
+pypdf>=7.2.0   # versiones anteriores con fallos conocidos (pip-audit)
 PyQt6>=6.6.0
 pdf2docx>=0.5.8
 pyhanko>=0.25

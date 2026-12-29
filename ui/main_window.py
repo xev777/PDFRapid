@@ -279,7 +279,8 @@ class MainWindow(QMainWindow):
         self._act(sm, T("Eliminar información oculta…"), lambda: doc_tools.scrub_dialog(self), icon="lock")
         fsm = sub(dm, T("Firmas"), "signature")
         self._act(fsm, T("Firmar con certificado digital…"), lambda: self._lazy("signature_ui", "sign_document"), icon="signature")
-        self._act(fsm, T("Ver firmas digitales"), lambda: self._dock_sigs.setVisible(True), icon="lock")
+        self._act(fsm, T("Firmar varios documentos (multifirma)…"), lambda: self._lazy("signature_ui", "batch_sign"), icon="signature")
+        self._act(fsm, T("Ver firmas digitales"),lambda: self._dock_sigs.setVisible(True), icon="lock")
         self._act(pgm, T("Insertar PDF o imagen…"), lambda: self._insert_dialog(None), icon="pdf_doc")
         dm.addSeparator()
         self._act(dm, T("Operaciones entre PDFs…"), self.open_merge, icon="merge")
@@ -362,9 +363,13 @@ class MainWindow(QMainWindow):
         tb.addSeparator()
         # Vista
         tbtn("zoom_out", T("Zoom -  Ctrl+-"), self.zoom_out)
-        self.zoom_lbl = QLabel("100%")
-        self.zoom_lbl.setStyleSheet(f"color:{C['muted']};min-width:38px;")
+        # Campo de zoom editable: escribe un porcentaje (10-400) y pulsa Enter
+        self.zoom_lbl = QLineEdit("100%")
+        self.zoom_lbl.setToolTip(T("Escribe el zoom en % (10-400) y pulsa Enter"))
+        self.zoom_lbl.setFixedWidth(64)
+        self.zoom_lbl.setStyleSheet(f"color:{C['muted']};")
         self.zoom_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.zoom_lbl.editingFinished.connect(self._zoom_typed)
         tb.addWidget(self.zoom_lbl)
         tbtn("zoom_in", T("Zoom +  Ctrl++"), self.zoom_in)
         tbtn("fit_width", T("Ajustar al ancho"), lambda: self._fit("width"))
@@ -926,6 +931,21 @@ class MainWindow(QMainWindow):
     def _zoom_changed(self):
         self.zoom_lbl.setText(f"{round(self._viewer.zoom / 1.5 * 100)}%")
         self._update_info()
+
+    def _zoom_typed(self):
+        """Aplica el zoom escrito a mano en el campo (acepta '125', '125%')."""
+        if not self._viewer or not self._viewer.doc:
+            return
+        txt = self.zoom_lbl.text().strip().rstrip("%").strip()
+        try:
+            pct = float(txt.replace(",", "."))
+        except ValueError:
+            pct = None
+        if pct is None:
+            self._zoom_changed()  # restaura el valor actual
+            return
+        pct = max(10.0, min(400.0, pct))
+        self._set_zoom(pct / 100 * 1.5)
 
     def _fit(self, mode):
         if self._viewer and self._viewer.doc:

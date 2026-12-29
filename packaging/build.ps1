@@ -5,7 +5,7 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
-$ver = "1.0.4"
+$ver = "1.0.5"
 # Python del proyecto (venv) o, en GitHub Actions, el del sistema.
 $py = if (Test-Path "$root\venv\Scripts\python.exe") { "$root\venv\Scripts\python" } else { "python" }
 
@@ -16,7 +16,9 @@ New-Item -ItemType Directory -Force "build" | Out-Null
 & $py packaging\sbom.py build\sbom.cdx.json build\sbom-reqs.txt $ver
 if ($LASTEXITCODE -ne 0) { throw "No se pudo generar la lista de componentes (SBOM)" }
 if ($env:PDFRAPID_SKIP_AUDIT -ne "1") {
-    & $py -m pip_audit -r build\sbom-reqs.txt --no-deps --disable-pip --progress-spinner off
+    # Excepciones revisadas (quitar cuando haya versión corregida):
+    #  CVE-2026-137940 (pillow 13.0.0, sin corrección): fallo en ImageMath, que PDFRapid no usa (2026-12-28).
+    & $py -m pip_audit -r build\sbom-reqs.txt --no-deps --disable-pip --progress-spinner off --ignore-vuln CVE-2026-137940
     if ($LASTEXITCODE -ne 0) { throw "pip-audit: hay dependencias con vulnerabilidades conocidas (actualízalas) o no hubo conexión" }
     & $py -m bandit -q -r core ui dialogs models utils main.py pdfgm_merge.py -ll
     if ($LASTEXITCODE -ne 0) { throw "bandit: revisa los hallazgos de seguridad del código" }

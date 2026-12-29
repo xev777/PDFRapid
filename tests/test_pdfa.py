@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Fernando Erazo
-"""Guardar como PDF/A-2b. Si veraPDF está instalado (D:\\Claude\\tools\\verapdf o $VERAPDF), valida el resultado."""
+"""Guardar como PDF/A-2b. Si veraPDF está instalado (C:\\Claude\\tools\\verapdf o $VERAPDF), valida el resultado."""
 import json
 import os
 import subprocess
@@ -8,7 +8,7 @@ import pymupdf
 import pytest
 from core import pdfa
 
-VERAPDF = os.environ.get("VERAPDF", r"D:\Claude\tools\verapdf\app\verapdf.bat")
+VERAPDF = os.environ.get("VERAPDF", r"C:\Claude\tools\verapdf\app\verapdf.bat")
 
 
 def _annots(doc):

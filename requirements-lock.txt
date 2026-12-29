@@ -19,7 +19,7 @@ colorlog==6.12.0
 cryptography==50.0.2
 cyclonedx-python-lib==11.12.0
 defusedxml==0.7.1
-filelock==4.2.5
+filelock==4.3.0
 fire==0.7.1
 flatbuffers==25.12.19
 fonttools==4.67.0
@@ -62,7 +62,7 @@ pyinstaller==6.22.3
 pyinstaller-hooks-contrib==2026.9
 pymupdf==1.28.2
 pyparsing==3.3.3
-pypdf==6.21.4
+pypdf==7.4.2
 PyQt6==6.11.0
 PyQt6-Qt6==6.11.2
 PyQt6_sip==13.13.0
