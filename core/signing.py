@@ -298,11 +298,27 @@ def batch_out_path(src, folder, out_dir):
     return os.path.splitext(os.path.join(out_dir, rel))[0] + "_firmado.pdf"
 
 
-def sign_batch(files, folder, out_dir, signer, opts, progress=None, cancelled=lambda: False):
+SKIPPED = "omitido: ya estaba firmado"      # resumen de los archivos que se saltan al reanudar un lote
+
+
+def already_signed(dst) -> bool:
+    """True si `dst` existe, se abre bien y tiene una firma digital: es el resultado de un lote anterior.
+    Como cada firmado se escribe en un temporal y se renombra al final, un corte nunca deja uno a medias."""
+    if not os.path.isfile(dst):
+        return False
+    try:
+        with pymupdf.open(dst) as d:
+            return has_signatures(d)
+    except Exception:
+        return False
+
+
+def sign_batch(files, folder, out_dir, signer, opts, progress=None, cancelled=lambda: False, resume=True):
     """Multifirma: firma cada PDF de `files` con un firmante YA ABIERTO (la contraseña o el PIN se piden una sola vez
     fuera de aquí y no pasan por esta función). Los originales no se tocan; un error en un archivo no detiene el resto.
     `opts`: page ("last"/"first"), pos, visible, reason, location, style, qr_url, scale, tsa_url, ltv.
-    Devuelve [(src, dst, error o None, firmante)] y añade cada resultado a «registro_firmas.csv» en `out_dir`."""
+    `resume`: reanudar un lote interrumpido: se omiten los que ya tienen su copia firmada válida en `out_dir`.
+    Devuelve [(src, dst, error o None, firmante o SKIPPED)] y añade cada resultado a «registro_firmas.csv»."""
     import csv
     results = []
     os.makedirs(out_dir, exist_ok=True)
@@ -310,6 +326,9 @@ def sign_batch(files, folder, out_dir, signer, opts, progress=None, cancelled=la
         if cancelled(): break
         if progress: progress(i, src)
         dst = batch_out_path(src, folder, out_dir)
+        if resume and already_signed(dst):
+            results.append((src, dst, None, SKIPPED)); continue
+        tmp = dst + ".tmp"
         try:
             doc = pymupdf.open(src)
             try:
@@ -320,13 +339,16 @@ def sign_batch(files, folder, out_dir, signer, opts, progress=None, cancelled=la
             finally:
                 doc.close()
             os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
-            name = sign_pdf(src, dst, None, None, 0 if opts.get("page") == "first" or n == 1 else None,
+            name = sign_pdf(src, tmp, None, None, 0 if opts.get("page") == "first" or n == 1 else None,
                             opts.get("pos", "br"), opts.get("visible", True), opts.get("reason", ""),
                             opts.get("location", ""), style=opts.get("style", "text"), qr_url=opts.get("qr_url", ""),
                             signer=signer, tsa_url=opts.get("tsa_url", ""), scale=opts.get("scale", 1.0),
                             ltv=opts.get("ltv", False))
+            os.replace(tmp, dst)                      # el firmado aparece solo cuando está completo
             results.append((src, dst, None, name))
         except Exception as e:
+            try: os.remove(tmp)
+            except OSError: pass
             results.append((src, None, str(e) or type(e).__name__, ""))
     try:                                   # registro de auditoría: qué se firmó, cuándo y con qué certificado
         log_path = os.path.join(out_dir, "registro_firmas.csv")
@@ -336,8 +358,8 @@ def sign_batch(files, folder, out_dir, signer, opts, progress=None, cancelled=la
             wr = csv.writer(f, delimiter=";")
             if new: wr.writerow(["fecha", "archivo", "firmado", "resultado", "certificado"])
             now = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
-            for src, dst, err, _ in results:
-                wr.writerow([now, src, dst or "", err or "OK", who])
+            for src, dst, err, summary in results:
+                wr.writerow([now, src, dst or "", err or (summary if summary == SKIPPED else "OK"), who])
     except OSError:
         pass
     return results

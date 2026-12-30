@@ -1288,9 +1288,16 @@
  "por defecto: subcarpeta «Firmados» dentro de la carpeta elegida": "default: «Signed» subfolder inside the chosen folder",
  "Firmados": "Signed",
  "La contraseña o el PIN se piden una sola vez y solo se usan durante este lote: no se guardan y se olvidan al terminar. Antes de firmar verás cuántos documentos se van a firmar.": "The password or PIN is asked only once and used only during this batch: it is never stored and is forgotten when it ends. Before signing you will see how many documents will be signed.",
- "Se van a firmar {0} documentos de:\n{1}\n\nLas copias firmadas se guardan en:\n{2}\n\n¿Continuar?": "{0} documents will be signed from:\n{1}\n\nThe signed copies are saved in:\n{2}\n\nContinue?",
  "Firmando {0} de {1}: {2}": "Signing {0} of {1}: {2}",
  "No se pudo usar el certificado:\n{0}": "Could not use the certificate:\n{0}",
  "Multifirma: {0} de {1} documentos firmados en {2}": "Batch signing: {0} of {1} documents signed in {2}",
- "el autor no permite firmarlo": "the author does not allow signing it"
+ "el autor no permite firmarlo": "the author does not allow signing it",
+ "Reanudar: omitir los que ya tienen su copia firmada": "Resume: skip the ones that already have their signed copy",
+ "Si un lote anterior se interrumpió, solo se firman los documentos que faltan.": "If a previous batch was interrupted, only the missing documents are signed.",
+ "Todos los documentos de esa carpeta ya tienen su copia firmada.": "Every document in that folder already has its signed copy.",
+ "Se van a firmar {0} documentos de:\n{1}\n\nLas copias firmadas se guardan en:\n{2}": "{0} documents will be signed from:\n{1}\n\nThe signed copies are saved in:\n{2}",
+ "Se reanuda un lote anterior: {0} ya firmados se omiten.": "Resuming a previous batch: {0} already signed are skipped.",
+ "Omitidos porque ya estaban firmados: {0}.": "Skipped because they were already signed: {0}.",
+ "Para continuar más tarde, vuelve a abrir la multifirma con la misma carpeta y «Reanudar» marcado.": "To continue later, open batch signing again with the same folder and «Resume» checked.",
+ "omitido: ya estaba firmado": "skipped: already signed"
 }

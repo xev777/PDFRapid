@@ -66,7 +66,7 @@ def test_multifirma_desde_la_app(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     monkeypatch.setattr(QMessageBox, "critical", lambda *a, **k: pytest.fail(a[2]))
     report = {}
-    monkeypatch.setattr(batch_ui, "show_report", lambda win, res, out, total, title=None: report.update(res=res, out=out, total=total))
+    monkeypatch.setattr(batch_ui, "show_report", lambda win, res, out, total, title=None, extra=(): report.update(res=res, out=out, total=total))
     signature_ui.batch_sign(w)
     assert report["total"] == 3 and sum(1 for r in report["res"] if not r[2]) == 2   # a, b firmados; clave.pdf falla
     assert report["out"] == os.path.join(folder, "Firmados")
@@ -85,3 +85,66 @@ def test_zoom_escrito(qapp, tmp_path):
     assert w.zoom_lbl.text() == "400%"
     w.zoom_lbl.setText("abc"); w._zoom_typed()
     assert w.zoom_lbl.text() == "400%"                                   # texto no válido: se restaura
+
+
+def test_reanudar_lote_interrumpido(tmp_path):
+    folder, p12 = _carpeta(tmp_path), _cert(tmp_path)
+    out = str(tmp_path / "firmados")
+    from core import batch
+    files = [f for f in batch.find_pdfs(folder, True) if not f.endswith("clave.pdf")]
+    signer = signing.load_signer(p12, "clave123")
+    llamadas = []                                                          # se corta tras el primer documento
+    r1 = signing.sign_batch(files, folder, out, signer, {}, progress=lambda i, s: llamadas.append(i),
+                            cancelled=lambda: len(llamadas) >= 1)
+    assert len(r1) == 1 and not r1[0][2]
+    # un firmado a medias de una versión anterior (sin escritura atómica) se vuelve a firmar
+    roto = signing.batch_out_path(files[1], folder, out); open(roto, "wb").write(b"%PDF-1.7 cortado")
+    r2 = signing.sign_batch(files, folder, out, signer, {})
+    assert [r[3] for r in r2][0] == signing.SKIPPED                        # el primero no se repite
+    assert all(not r[2] and r[3] != signing.SKIPPED for r in r2[1:])
+    assert all(signing.already_signed(r[1]) for r in r2)
+    assert not [f for f in os.listdir(out) if f.endswith(".tmp")]           # sin temporales
+    csv = open(os.path.join(out, "registro_firmas.csv"), encoding="utf-8-sig").read()
+    assert signing.SKIPPED in csv
+    r3 = signing.sign_batch(files, folder, out, signer, {}, resume=False)  # sin reanudar: firma todo de nuevo
+    assert all(r[3] != signing.SKIPPED and not r[2] for r in r3)
+
+
+def test_error_no_deja_temporal(tmp_path, monkeypatch):
+    folder, p12 = _carpeta(tmp_path), _cert(tmp_path)
+    out = str(tmp_path / "o")
+    from core import batch
+
+    def falla(src, dst, *a, **k):
+        open(dst, "wb").write(b"a medias"); raise RuntimeError("token desconectado")
+    monkeypatch.setattr(signing, "sign_pdf", falla)
+    res = signing.sign_batch(batch.find_pdfs(folder, False)[:1], folder, out, signing.load_signer(p12, "clave123"), {})
+    assert res[0][2] == "token desconectado"
+    assert os.listdir(out) == ["registro_firmas.csv"]                     # ni .tmp ni _firmado.pdf a medias
+
+
+def test_multifirma_app_reanuda(qapp, tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QDialog, QMessageBox
+    from ui.main_window import MainWindow
+    from ui import signature_ui, batch_ui
+    folder, p12 = _carpeta(tmp_path), _cert(tmp_path)
+    os.remove(os.path.join(folder, "clave.pdf"))
+
+    def exec_(self):
+        self.ed_in.setText(folder); self.ed_cert.setText(p12); self.ed_pw.setText("clave123")
+        self.cb_src.setCurrentIndex(self.cb_src.findData("file")); self.cb_tsa.setChecked(False)
+        assert self.cb_resume.isChecked()
+        self.accept(); return QDialog.DialogCode.Accepted
+    monkeypatch.setattr(signature_ui.BatchSignDialog, "exec", exec_)
+    preguntas, avisos, informes = [], [], []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: preguntas.append(a[2]) or QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: avisos.append(a[2]))
+    monkeypatch.setattr(batch_ui, "show_report", lambda *a, **k: informes.append(a))
+    w = MainWindow()
+    out = os.path.join(folder, "Firmados"); os.makedirs(out)
+    signing.sign_batch([os.path.join(folder, "a.pdf")], folder, out, signing.load_signer(p12, "clave123"), {})
+    signature_ui.batch_sign(w)                                             # reanuda: solo falta b.pdf
+    assert "1 documentos" in preguntas[-1] and "1 ya firmados" in preguntas[-1]
+    assert any("Omitidos" in x for x in informes[-1][5])
+    signature_ui.batch_sign(w)                                             # ya está todo firmado
+    assert avisos and "ya tienen su copia firmada" in avisos[-1]

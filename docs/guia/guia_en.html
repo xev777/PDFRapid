@@ -78,7 +78,7 @@
 <li>Optional: a <b>timestamp</b> from a server (TSA) and <b>long-term validation (LTV)</b>, which stores in the document what is needed to check the certificate many years from now. Both need internet at that moment.</li>
 </ol>
 <p>PDFRapid never stores the certificate password or the token PIN. The <b>Digital signatures</b> panel shows who signed, whether the document changed afterwards and whether the signature is long-term.</p>
-<p><b>Batch signing</b> (Document → Signatures → Sign several documents): signs every PDF in a folder typing the password or PIN <b>only once</b>. Before starting, the number of documents to sign is shown; the «_firmado.pdf» copies are saved in the «Signed» subfolder together with a «registro_firmas.csv» log. The key is used only during the batch and forgotten at the end. Only sign folders whose content you know: each file is signed in your name.</p>
+<p><b>Batch signing</b> (Document → Signatures → Sign several documents): signs every PDF in a folder typing the password or PIN <b>only once</b>. Before starting, the number of documents to sign is shown; the «_firmado.pdf» copies are saved in the «Signed» subfolder together with a «registro_firmas.csv» log. If the batch is interrupted, open it again with the same folder and «Resume» checked: only the missing ones are signed. The key is used only during the batch and forgotten at the end. Only sign folders whose content you know: each file is signed in your name.</p>
 <p><b>QR magnifier</b> (top-bar button or key W): hover over a QR code to read its content in a small window; click to copy it.</p>
 
 <h2>7. Protect and archive</h2>

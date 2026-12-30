@@ -290,11 +290,14 @@ class BatchSignDialog(SignDialog):
         self.ed_in = QLineEdit(folder); b_in = QPushButton(T("Elegir…")); b_in.clicked.connect(lambda: self._pick_dir(self.ed_in))
         r_in = QHBoxLayout(); r_in.addWidget(self.ed_in, 1); r_in.addWidget(b_in)
         self.cb_sub = QCheckBox(T("Incluir subcarpetas"))
+        self.cb_resume = QCheckBox(T("Reanudar: omitir los que ya tienen su copia firmada"))
+        self.cb_resume.setChecked(True)
+        self.cb_resume.setToolTip(T("Si un lote anterior se interrumpió, solo se firman los documentos que faltan."))
         self.ed_out = QLineEdit(); b_out = QPushButton(T("Elegir…")); b_out.clicked.connect(lambda: self._pick_dir(self.ed_out))
         self.ed_out.setPlaceholderText(T("por defecto: subcarpeta «Firmados» dentro de la carpeta elegida"))
         r_out = QHBoxLayout(); r_out.addWidget(self.ed_out, 1); r_out.addWidget(b_out)
         form.insertRow(0, T("Carpeta con los PDF:"), r_in); form.insertRow(1, "", self.cb_sub)
-        form.insertRow(2, T("Guardar firmados en:"), r_out)
+        form.insertRow(2, T("Guardar firmados en:"), r_out); form.insertRow(3, "", self.cb_resume)
         note = QLabel(T("La contraseña o el PIN se piden una sola vez y solo se usan durante este lote: no se guardan "
                         "y se olvidan al terminar. Antes de firmar verás cuántos documentos se van a firmar."))
         note.setWordWrap(True); note.setObjectName("muted"); form.insertRow(form.rowCount() - 1, note)
@@ -342,8 +345,15 @@ def batch_sign(win):
     if not files:
         dlg.ed_pw.clear()
         QMessageBox.information(win, T("Multifirma"), T("No hay archivos PDF en esa carpeta.")); return
-    if QMessageBox.question(win, T("Multifirma"), Tf("Se van a firmar {0} documentos de:\n{1}\n\nLas copias firmadas se "
-                            "guardan en:\n{2}\n\n¿Continuar?", len(files), folder, out_dir)) != QMessageBox.StandardButton.Yes:
+    resume = dlg.cb_resume.isChecked()
+    done = sum(1 for f in files if signing.already_signed(signing.batch_out_path(f, folder, out_dir))) if resume else 0
+    if done == len(files):
+        dlg.ed_pw.clear()
+        QMessageBox.information(win, T("Multifirma"), T("Todos los documentos de esa carpeta ya tienen su copia firmada.")); return
+    msg = Tf("Se van a firmar {0} documentos de:\n{1}\n\nLas copias firmadas se guardan en:\n{2}",
+             len(files) - done, folder, out_dir)
+    if done: msg += "\n\n" + Tf("Se reanuda un lote anterior: {0} ya firmados se omiten.", done)
+    if QMessageBox.question(win, T("Multifirma"), msg + "\n\n" + T("¿Continuar?")) != QMessageBox.StandardButton.Yes:
         dlg.ed_pw.clear(); return
     opts = dlg.options()
 
@@ -361,7 +371,7 @@ def batch_sign(win):
             try:
                 self.results = signing.sign_batch(files, folder, out_dir, signer, opts,
                                                   progress=lambda i, src: self.step.emit(i, os.path.basename(src)),
-                                                  cancelled=lambda: self.stop)
+                                                  cancelled=lambda: self.stop, resume=resume)
             finally:
                 if sess is not None: sess.close()
                 del signer
@@ -376,8 +386,12 @@ def batch_sign(win):
     dlg.ed_pw.clear()                                     # olvidar la contraseña o el PIN
     if job.error:
         QMessageBox.critical(win, T("Multifirma"), Tf("No se pudo usar el certificado:\n{0}", job.error)); return
-    show_report(win, job.results, out_dir, len(files), T("Multifirma"))
-    ok = sum(1 for r in job.results if not r[2])
+    skipped = sum(1 for r in job.results if r[3] == signing.SKIPPED)
+    extra = [Tf("Omitidos porque ya estaban firmados: {0}.", skipped)] if skipped else []
+    if len(job.results) < len(files):
+        extra.append(T("Para continuar más tarde, vuelve a abrir la multifirma con la misma carpeta y «Reanudar» marcado."))
+    show_report(win, job.results, out_dir, len(files), T("Multifirma"), extra)
+    ok = sum(1 for r in job.results if not r[2]) - skipped
     win._status(Tf("Multifirma: {0} de {1} documentos firmados en {2}", ok, len(files), out_dir))
 
 
